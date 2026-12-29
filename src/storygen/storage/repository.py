@@ -59,9 +59,9 @@ class Repository:
         from .onboarding_store import operation
         return operation(self,action,**data)
 
-    def commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split=()):
+    def commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split=(),mode='manual'):
         from .copyedit_store import commit_copyedit_selection
-        return commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split)
+        return commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split,mode)
 
     def update_scene_plan(self, scene_id, text, expected_revision, **read):
         from .authoring import update_scene_plan
@@ -696,7 +696,7 @@ class Repository:
         with self.db.connection() as db:
             return self._get(db,'stage_attempts',id,StageAttempt)
 
-    ATTEMPT_CONTEXT_KEYS=frozenset({'copyedit_proposal','rewrite_proposal','classification_proposal_id','classification_refusal','editor_import'})
+    ATTEMPT_CONTEXT_KEYS=frozenset({'copyedit_proposal','rewrite_proposal','copyedit_decisions','rewrite_decisions','classification_proposal_id','classification_refusal','editor_import'})
 
     def list_attempts(self,story_id: str,run_id: str | None = None,*,scene_id: str | None = None,context_key: str | None = None) -> list[StageAttempt]:
         if context_key is not None and context_key not in self.ATTEMPT_CONTEXT_KEYS:

@@ -64,5 +64,5 @@
 
 **Файли:** `docs/spec-sections/REWRITE-SITE.md`, `SPEC.MD`, `docs/verification/traceability/REWRITE-SITE.json`, `docs/verification/manual.md`, `docs/rewrite-site.md`, `PLAN.md`.
 
-- [ ] Розділ SPEC зі сценаріями, трасування, процедура браузерних тестів і перевірки наживо, інструкція публікації, рядок O-26.
+- [ ] Розділ SPEC зі сценаріями, трасування, процедура браузерних тестів і перевірки наживо, інструкція публікації, рядок O-27.
 - [ ] `check_docs.py`; повний гейт; перевірка іншою моделлю; PR.

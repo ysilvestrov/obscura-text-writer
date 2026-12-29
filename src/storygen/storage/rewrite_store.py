@@ -30,7 +30,7 @@ def _outline_mode_on_return(scene,source,decisions):
     return outline_mode_after(scene,source,'accept') if before is None else before
 
 
-def publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None):
+def publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None,auto=False):
     split=sorted(set(split_groups))  # EDIT-SENTENCE-GROUPS-S05
     variants={str(key):text for key,text in author_variant_keys(author_variants).items()}  # S07; as the decision keeps them
     from ..rewriting import proposal_data,ensure_current,last_result
@@ -66,6 +66,7 @@ def publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision
         decision=dict(id=new_id(),created_at=now(),source_version_id=source.id,comment_set_id=notes.id,
             selected_indices=indices,split_groups=split,result_version_id=None if previous==source.id else previous,proposal_fingerprint=fingerprint)
         if variants:decision['author_variants']=variants
+        if auto:decision['mode']='auto'  # DRAFT-CHAIN: accepted without the author
         if effect=='new':
             if (ref.input_refs!=attempt.context['input_refs'] or ref.dependency_snapshot!=DependencySnapshot.model_validate(attempt.context['dependency_snapshot']) or
                 ref.content_format!=source.content_format or (repo.files.read(ref.relative_path,ref.sha256).decode('utf-8'),ref.author_words or [])!=

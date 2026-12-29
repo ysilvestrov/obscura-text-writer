@@ -1,0 +1,95 @@
+
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit needs_review | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+literary completed | error None | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': '6f3dfff8dd9946ea98c97218ae7bfbed', 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {'6f3dfff8dd9946ea98c97218ae7bfbed': {'placed': 1, 'repeats': 0, 'version_id': '023b6100733940e99faf9fc596f275cd', 'created_draft': True}}, 'earlier_dropped': 0, 'series': None, 'created_draft': True, 'version_id': '023b6100733940e99faf9fc596f275cd'}]
+comments ('', ['Літературний редактор: Пласко\nОживіть.'], True)
+rewrite needs_review | error Перегляньте зміни Белетриста; поточну чернетку не змінено | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+rewrite accepted completed | error None | heads {'draft': '.\n\nЛампа ледь блимала. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+calls ['draft', 'edit', 'edit', 'literary', 'rewrite'] | fsck True
+.
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit needs_review | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+literary completed | error None | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': 'aaa8773650b340e78bc49d6639b0a63b', 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {'aaa8773650b340e78bc49d6639b0a63b': {'placed': 1, 'repeats': 0, 'version_id': '66b917704c8f4458aa0a61984a956d20', 'created_draft': True}}, 'earlier_dropped': 0, 'series': None, 'created_draft': True, 'version_id': '66b917704c8f4458aa0a61984a956d20'}]
+comments ('', ['Літературний редактор: Пласко\nОживіть.'], True)
+rewrite needs_review | error Перегляньте зміни Белетриста; поточну чернетку не змінено | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+rewrite accepted completed | error None | heads {'draft': '.\n\nЛампа ледь блимала. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+calls ['draft', 'edit', 'edit', 'literary', 'rewrite'] | fsck True
+.
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit needs_review | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+literary completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': 'a25eb66056c743429c07bac9bf25bc43', 'skipped': None, 'placed': 0, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {}, 'earlier_dropped': 0, 'series': None, 'created_draft': False, 'version_id': None}]
+comments None
+calls ['draft', 'edit', 'edit', 'literary'] | fsck True
+.
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+literary completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': 'e40d884b983b4d0c92d0c1749dc49719', 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {'e40d884b983b4d0c92d0c1749dc49719': {'placed': 1, 'repeats': 0, 'version_id': '5b1a76dfcd5242f9b3ff2311d22490d2', 'created_draft': True}}, 'earlier_dropped': 0, 'series': None, 'created_draft': True, 'version_id': '5b1a76dfcd5242f9b3ff2311d22490d2'}]
+comments ('', ['Літературний редактор: Пласко\nОживіть.'], True)
+rewrite needs_review | error Перегляньте зміни Белетриста; поточну чернетку не змінено | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+rewrite accepted completed | error None | heads {'draft': '.\n\nЛампа ледь блимала. Вона йшла додому.', 'prose': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+calls ['draft', 'edit', 'literary', 'rewrite'] | fsck True
+.
+draft completed | error None | heads {'prose': 'Стара проза.', 'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review True | stale {'brief': False, 'prose': True, 'draft': False}
+.
+draft completed | error None | heads {'prose': 'Стара проза.', 'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review True | stale {'brief': False, 'prose': True, 'draft': False}
+edit needs_review | error None | heads {'prose': 'Стара проза.', 'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review True | stale {'brief': False, 'prose': True, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'prose': False, 'draft': False}
+literary completed | error None | heads {'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'prose': False, 'draft': False}
+results [{'step': 'scene', 'scene_id': 'b889f38523974bc98b7ee9a2e3f05c57', 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {'b889f38523974bc98b7ee9a2e3f05c57': {'placed': 1, 'repeats': 0, 'version_id': '9d27271c891d44269e974389a06e6a22', 'created_draft': True}}, 'earlier_dropped': 0, 'series': None, 'created_draft': True, 'version_id': '9d27271c891d44269e974389a06e6a22'}]
+comments ('', ['Літературний редактор: Пласко\nОживіть.'], True)
+rewrite needs_review | error Перегляньте зміни Белетриста; поточну чернетку не змінено | heads {'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'prose': False, 'draft': False}
+rewrite accepted completed | error None | heads {'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'draft': '.\n\nЛампа ледь блимала. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'prose': False, 'draft': False}
+calls ['draft', 'edit', 'edit', 'literary', 'rewrite'] | fsck True
+.
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit needs_review | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+literary completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': '49f2c5389b5c41c8b782a0b91e6937b5', 'skipped': 'Відповідь Літературного редактора не відповідає схемі', 'retried': True}]
+comments None
+calls ['draft', 'edit', 'edit', 'literary', 'literary'] | fsck True
+.
+draft completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edit needs_review | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.'} | needs_review False | stale {'brief': False, 'draft': False}
+edited text Кіт спав на лаві.
+
+Лампа горіла. Вона йшов до дому.
+decision mode: manual
+edit accepted completed | error None | heads {'draft': ' лаві.\n\nЛампа горіла. Вона йшов до дому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+literary completed | error None | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+results [{'step': 'scene', 'scene_id': '8978e518c04b4804801b7db9b234c397', 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': [], 'scenes': {'8978e518c04b4804801b7db9b234c397': {'placed': 1, 'repeats': 0, 'version_id': 'c72cdae6112e467f91aaaea228416c68', 'created_draft': True}}, 'earlier_dropped': 0, 'series': None, 'created_draft': True, 'version_id': 'c72cdae6112e467f91aaaea228416c68'}]
+comments ('', ['Літературний редактор: Пласко\nОживіть.'], True)
+rewrite completed | error None | heads {'draft': 'а лаві.\n\nЛампа горіла. Вона йшла додому.', 'prose': 'а лаві.\n\nЛампа горіла. Вона йшла додому.'} | needs_review False | stale {'brief': False, 'draft': False, 'prose': False}
+rewrite made no changes; comments left 1 | calls ['draft', 'edit', 'edit', 'literary', 'rewrite']
+.
+8 passed in 6.05s
