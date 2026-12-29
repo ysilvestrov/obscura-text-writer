@@ -28,9 +28,19 @@
     var href=link.getAttribute('href')||'';
     if(window.location.search&&href.indexOf('?')<0)link.setAttribute('href',href+window.location.search);
   }
+  // Ghost Rewrite (rewrite.obscurawriter.com) leads to the home page, and the form is on the paid page: its label, and
+  // no other, goes along with the link, so the count of the other channels stays as it was (WAITLIST-001).
+  function passRewrite(links){
+    if(!/[?&]utm_source=rewrite(&|$)/.test(window.location.search||''))return;
+    for(var i=0;i<links.length;i++){
+      var href=/^((?:\.\.\/)?paid\.html)(#.*)?$/.exec(links[i].getAttribute('href')||'');
+      if(href)links[i].setAttribute('href',href[1]+'?utm_source=rewrite'+(href[2]||''));
+    }
+  }
   document.addEventListener('DOMContentLoaded',function(){
     var links=document.querySelectorAll('a[data-lang]');
     for(var i=0;i<links.length;i++)carry(links[i]);
+    passRewrite(document.querySelectorAll('a[href]'));
   });
   document.addEventListener('click',function(event){
     var link=event.target&&event.target.closest?event.target.closest('a[data-lang]'):null;
