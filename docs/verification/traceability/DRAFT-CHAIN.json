@@ -57,7 +57,9 @@
         "tests/generation/test_draft_chain_safety.py::test_a_change_before_the_review_begins_stops_it_without_a_call",
         "tests/generation/test_draft_chain_safety.py::test_a_failed_review_is_not_continued_over_a_changed_scene",
         "tests/generation/test_draft_chain_safety.py::test_a_draft_written_while_the_first_step_waits_is_kept_until_the_author_agrees",
-        "tests/generation/test_draft_chain_safety.py::test_a_draft_older_than_the_chain_needs_no_warning"
+        "tests/generation/test_draft_chain_safety.py::test_a_draft_older_than_the_chain_needs_no_warning",
+        "tests/generation/test_draft_chain_safety.py::test_a_prose_written_before_the_edits_began_is_kept_until_the_author_agrees",
+        "tests/generation/test_draft_chain_safety.py::test_a_prose_written_during_the_draft_is_kept"
       ]
     },
     {
@@ -67,7 +69,9 @@
       "tests": [
         "tests/generation/test_draft_chain.py::test_a_changed_role_stops_before_its_step",
         "tests/generation/test_draft_chain.py::test_only_a_dearer_model_stops_the_chain",
-        "tests/generation/test_draft_chain_control.py::test_new_terms_are_agreed_to_and_go_on"
+        "tests/generation/test_draft_chain_control.py::test_new_terms_are_agreed_to_and_go_on",
+        "tests/generation/test_draft_chain_safety.py::test_a_role_changed_while_its_step_waits_is_not_called",
+        "tests/generation/test_draft_chain_safety.py::test_an_editor_changed_between_its_passes_is_not_called"
       ]
     },
     {
@@ -106,7 +110,8 @@
         "tests/generation/test_draft_chain_safety.py::test_a_program_closed_during_a_step_lets_the_chain_go_on",
         "tests/generation/test_draft_chain_safety.py::test_a_review_lost_after_its_notes_were_written_is_repeated",
         "tests/generation/test_draft_chain_safety.py::test_a_rewrite_lost_before_its_acceptance_goes_on_and_holds_no_new_chain",
-        "tests/web/test_draft_chain_api.py::test_a_stopped_chain_is_continued_with_its_own_preview"
+        "tests/web/test_draft_chain_api.py::test_a_stopped_chain_is_continued_with_its_own_preview",
+        "tests/generation/test_draft_chain_safety.py::test_the_end_names_the_accepted_rewrite_and_not_a_later_draft"
       ]
     },
     {

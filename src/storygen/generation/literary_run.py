@@ -51,6 +51,11 @@ def _unchanged(view, seen: dict[str, str], now: dict[str, str]) -> bool:
 
 
 def _settings(coordinator, run):
+    if run.request.draft_chain is not None:
+        from .draft_chain import step_refusal
+        refusal = step_refusal(coordinator.repo, run, begun=bool(run.checkpoint['retried']))
+        if refusal is not None:
+            raise Stopped(refusal)
     settings = literary_role(coordinator.repo, run.story_id)
     if settings is None:
         raise Stopped(NO_ROLE)

@@ -901,10 +901,11 @@ class RunCoordinator:
                     self._save(run)
                     self.event(id,'state',{'state':run.state})
                     return
-                if run.request.draft_chain is not None and run.cursor<len(run.tasks) and run.tasks[run.cursor]['stage']=='draft':
-                    from .draft_chain import TEXT_CHANGED,draft_changed
-                    if draft_changed(self.repo,run):
-                        run.state,run.error='failed',TEXT_CHANGED
+                if run.request.draft_chain is not None and run.cursor<len(run.tasks):
+                    from .draft_chain import step_refusal
+                    refusal=step_refusal(self.repo,run,begun=bool(run.auto_retried))
+                    if refusal is not None:
+                        run.state,run.error='failed',refusal
                         self._save(run)
                         self.event(id,'state',{'state':run.state,'error':run.error})
                         return

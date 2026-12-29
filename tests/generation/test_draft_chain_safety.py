@@ -5,11 +5,12 @@ import pytest
 
 from storygen.authoring.comments import CommentPayload
 from storygen.generation import draft_chain
-from storygen.generation.dependencies import save_manual_draft
-from storygen.generation.draft_chain import CONTINUE_INSTEAD, NOTES_ADDED, PAUSED, TEXT_CHANGED, advance, chain_state, continue_chain
+from storygen.generation.dependencies import save_manual_draft, save_manual_prose
+from storygen.generation.draft_chain import CONTINUE_INSTEAD, NOTES_ADDED, PAUSED, TERMS_CHANGED, TEXT_CHANGED, advance, chain_state, continue_chain
 from storygen.generation.draft_chain_plan import REPLACES_DRAFT, chain_plan, continue_plan
 from storygen.generation.worker import RunCoordinator
-from tests.generation.draft_chain_fixtures import DRAFT, FINAL, NOTE, Book, notes
+from storygen.providers.models import ProviderSettings
+from tests.generation.draft_chain_fixtures import DRAFT, FINAL, NOTE, Book, notes, role
 from tests.generation.test_audit_run import drive
 
 BROKEN = RuntimeError('збій')
@@ -90,6 +91,65 @@ def test_a_draft_older_than_the_chain_needs_no_warning(tmp_path):
     assert continue_plan(book.worker, book.step(book.start()).id)['warnings'] == []
 
 
+def write_own_prose(book):
+    save_manual_prose(book.repo, book.scene.id, OWN, book.repo.get_scene(book.scene.id).revision)
+
+
+@pytest.mark.req('DRAFT-CHAIN')
+def test_a_prose_written_before_the_edits_began_is_kept_until_the_author_agrees(tmp_path):
+    book = Book(tmp_path)
+    edit = book.until('edit')
+    write_own_prose(book)
+    stopped = book.step(edit)
+    assert (stopped.state, stopped.error, book.text('prose'), book.gateway.calls) == ('failed', TEXT_CHANGED, OWN, ['draft'])
+    assert continue_plan(book.worker, edit.id)['replaces_prose'] is True
+    finish(book, go_on(book, stopped))
+    assert book.text('draft') == FINAL
+
+
+@pytest.mark.req('DRAFT-CHAIN')
+def test_a_prose_written_during_the_draft_is_kept(tmp_path):
+    book = Book(tmp_path)
+    book.gateway.during['draft'] = lambda: write_own_prose(book)
+    book.step(book.step(book.start()))
+    assert (book.text('prose'), 'edit' in book.gateway.calls) == (OWN, False)
+
+
+@pytest.mark.req('DRAFT-CHAIN')
+@pytest.mark.parametrize(('step', 'name'), [('draft', 'writer'), ('edit', 'editor'), ('literary', 'literary'), ('rewrite', 'writer')])
+def test_a_role_changed_while_its_step_waits_is_not_called(tmp_path, step, name):
+    book = Book(tmp_path)
+    run = book.until(step)
+    calls = list(book.gateway.calls)
+    role(book.repo, book.story.id, name, provider=ProviderSettings(model='дорожча'))
+    stopped = book.step(run)
+    assert (stopped.id, stopped.state, stopped.error, book.gateway.calls) == (run.id, 'failed', TERMS_CHANGED, calls)
+    finish(book, go_on(book, stopped))
+    assert book.text('draft') == FINAL
+
+
+@pytest.mark.req('DRAFT-CHAIN')
+def test_an_editor_changed_between_its_passes_is_not_called(tmp_path):
+    book = Book(tmp_path)
+    run = book.until('edit')
+    book.gateway.during['edit'] = lambda: role(book.repo, book.story.id, 'editor', provider=ProviderSettings(model='дорожча'))
+    stopped = book.step(run)
+    assert (stopped.state, stopped.error, book.gateway.calls) == ('failed', TERMS_CHANGED, ['draft', 'edit'])
+
+
+@pytest.mark.req('DRAFT-CHAIN')
+def test_the_end_names_the_accepted_rewrite_and_not_a_later_draft(tmp_path, monkeypatch):
+    book = Book(tmp_path)
+    rewrite = drive(book.worker, book.until('rewrite').id)
+    with monkeypatch.context() as patch:
+        patch.setattr(draft_chain, '_finish', lambda *args: None)
+        advance(book.worker, rewrite.id)
+    accepted = book.repo.get_scene(book.scene.id).heads['draft']
+    write_own(book)
+    go_on(book, rewrite)
+    assert (chain_state(book.worker, rewrite)['done']['version_id'], book.text('draft')) == (accepted, OWN)
+
+
 # --- «Пауза»
 
 @pytest.mark.parametrize(('step', 'following'), [('draft', 'edit'), ('edit', 'literary'), ('literary', 'rewrite')])
@@ -131,9 +191,9 @@ def test_a_program_closed_during_a_step_lets_the_chain_go_on(tmp_path, step):
     held = book.current(first)
     state = chain_state(book.worker, held)
     assert (held.request.draft_chain.step, state['can_continue'], state['stopped']['final']) == (step, True, False)
-    run = go_on(book, held)
-    for _ in range(4):
-        run = book.step(run) if run.state == 'queued' else run
+    resumed = go_on(book, held)
+    assert (held.state, resumed.id, resumed.state) == ('interrupted', held.id, 'queued')
+    run = finish(book, resumed)
     assert (book.text('draft'), chain_state(book.worker, run)['done']['notes']) == (FINAL, 1)
 
 

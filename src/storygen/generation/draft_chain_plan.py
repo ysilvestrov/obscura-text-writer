@@ -53,12 +53,14 @@ def executors_now(repo, view, scene_id: str) -> dict:
     return result
 
 
-def agreed(approved: dict, now: dict, role: str) -> bool:
-    """The role is the one the author saw, and no rate of it went up."""
+def agreed(approved: dict, now: dict, role: str, rates: bool = True) -> bool:
+    """The role is the one the author saw, and no rate of it went up (`rates`)."""
     from decimal import Decimal
     before, after = approved.get(role), now.get(role)
     if before is None or after is None or {**before, 'rates': None} != {**after, 'rates': None}:
         return False
+    if not rates:
+        return True
     if before['rates'] is None or after['rates'] is None:
         return before['rates'] == after['rates']
     return all(Decimal(after['rates'][name]) <= Decimal(before['rates'][name]) for name in before['rates'])

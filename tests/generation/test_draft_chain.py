@@ -158,7 +158,7 @@ def test_a_rewrite_without_changes_ends_with_the_notes_left(tmp_path):
     book = Book(tmp_path, rewrite=[EDITED])
     rewrite = book.step(book.until('rewrite'))
     assert [kind for kind, _ in book.words(rewrite)] == ['draft_chain_done']
-    assert [note.instruction for note in book.repo.get_comment_set(book.scene.id).comments] != []
+    assert [note.instruction for note in book.repo.get_comment_set(book.scene.id).comments] == ['Літературний редактор: Пласко\nОживіть.']
 
 
 @pytest.mark.parametrize('answer', [EDITED, FINAL])

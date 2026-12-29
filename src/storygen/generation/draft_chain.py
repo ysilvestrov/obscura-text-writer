@@ -250,10 +250,28 @@ def review_refusal(repo, run) -> str | None:
 
 
 def draft_changed(repo, run) -> bool:
-    """A draft was written in the scene since the first step was queued."""
-    head = repo.get_scene(run.request.scene_id).heads.get('draft')
-    queued = [event for event in repo.list_run_events(run.id, types=('state',)) if event.data['state'] == 'queued'][-1]
-    return head is not None and repo.get_version(head).created_at > queued.created_at
+    """The draft is not the one the author agreed to replace."""
+    return repo.get_scene(run.request.scene_id).heads.get('draft') != run.chain_executors['scene']['draft']
+
+
+def step_refusal(repo, run, begun: bool = False) -> str | None:
+    """Why the step must not call its model now; the run may have waited behind other work. A step under way (`begun`) keeps the
+    rates it began with, and never another model."""
+    if not agreed(run.chain_executors, executors_now(repo, repo.context_view(run.story_id), run.request.scene_id), STEP_ROLES[_step(run)], rates=not begun):
+        return TERMS_CHANGED
+    if _step(run) == 'draft' and draft_changed(repo, run):
+        return TEXT_CHANGED
+    if _step(run) == 'edit' and not begun and not run.editor_loop:
+        # Its edits take the place of the prose the author agreed to replace, and of no later one.
+        if repo.get_scene(run.request.scene_id).heads.get('prose') != run.chain_executors['scene']['prose']:
+            return TEXT_CHANGED
+    return None
+
+
+def _consent(repo, view, scene_id: str) -> dict:
+    """What the author agrees to: the models with their limits and rates, and the texts of the scene the chain may replace."""
+    heads = repo.get_scene(scene_id).heads
+    return {**executors_now(repo, view, scene_id), 'scene': {kind: heads.get(kind) for kind in ('draft', 'prose')}}
 
 
 def state_after_close(coordinator, run) -> str:
@@ -362,6 +380,9 @@ def _after_rewrite(coordinator, run, by_author) -> None:
         apply_selection(repo, scene_id, attempt.id, list(range(len(offer['edits']))), offer['expected_revision'], offer['proposal_fingerprint'],
                         offer['expected_comments_revision'], auto=True)
         return _finish(coordinator, run, repo.get_scene(scene_id).heads['draft'])
+    decisions = [decision for a in attempts for decision in a.context.get('rewrite_decisions', [])]
+    if decisions:  # accepted before the process went away; the author may have gone on with the draft since
+        return _finish(coordinator, run, decisions[-1]['result_version_id'] or run.request.source_version_id)
     head = repo.get_scene(scene_id).heads.get('draft')
     if any(a.context.get('rewrite_no_changes') for a in attempts):
         # The rewrite saved nothing, so it did not compare its sources with the scene.
@@ -394,7 +415,7 @@ def start(coordinator, scene_id: str, request_id: str, plan_fingerprint: str):
         view = repo.context_view(repo.active_scene_story_id(scene_id))
         return coordinator.enqueue(RunRequest(story_id=view.story.id, scene_id=plan['scene_id'], mode='stage', stage='draft',
                                               draft_chain=DraftChain(id=new_id(), step='draft')),
-                                   request_id, chain_executors=executors_now(repo, view, scene_id))
+                                   request_id, chain_executors=_consent(repo, view, scene_id))
 
 
 def _agreed_plan(plan: dict, fingerprint: str) -> dict:
@@ -418,7 +439,7 @@ def continue_chain(coordinator, run_id: str, plan_fingerprint: str):
         _agreed_plan(continue_plan(coordinator, run_id), plan_fingerprint)
         run = coordinator.get_run(run_id)
         move, _ = next_move(run)
-        run.chain_executors = executors_now(repo, repo.context_view(run.story_id), run.request.scene_id)
+        run.chain_executors = _consent(repo, repo.context_view(run.story_id), run.request.scene_id)
         repo.save_run(run)
         if move == 'resume':
             return coordinator.resume(run_id, repeat_interrupted=True, chain=True)
