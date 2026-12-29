@@ -945,3 +945,10 @@ LITERARY-EDITOR-S09, S13, S16. Автоматична частина — Playwri
 ## «Виправити автоматично» у браузері
 
 CONSISTENCY-FIX-S01, S08. Автоматична частина — Playwright `tests/web/browser/consistency-fix.spec.mjs` (п’ять cases на desktop і mobile, фікстура `/test-link-fix`, без викликів справжніх моделей): виправлення прози від кнопки до правок, що чекають у чернетці; Escape повертає фокус на панель, а незбережений текст вимикає кнопку; виправлене завдання показує зміни, відхиляється й після другого виправлення приймається; у «Пишу сам» рядок прози дії не має; вікно англійською. Запуск: `cd frontend; ./node_modules/.bin/playwright test -c playwright.config.mjs consistency-fix.spec`. Наявність процедури не є звітом про виконання.
+
+<a id="rewrite-site"></a>
+## Сторінка Ghost Rewrite
+
+З теки `frontend` запустити `./node_modules/.bin/playwright test -c playwright.rewrite.config.mjs --reporter=line`. Конфіг сам збирає `workers/rewrite/dist` і віддає його з заголовками `_headers`; сервер Obscura й мережа не потрібні. Cases `tests/web/rewrite/rewrite.spec.mjs` для desktop і mobile починаються з номера сценарію REWRITE-SITE (`S01`…`S11`); знімки трьох екранів на 360 px (`start.png`, `write.png`, `result.png`) лежать у теці кейсу `frontend/test-results/`. Наявність процедури не є фактичним PASS.
+
+Перевірка наживо після публікації — у [інструкції](../rewrite-site.md#перевірка-наживо).

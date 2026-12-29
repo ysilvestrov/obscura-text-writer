@@ -81,3 +81,12 @@ def test_outline_source_records_zero_min_chars(tmp_path):
     prose = save_ghost_rewrite(repo, scene.id, source_draft_id=ref.id, text='Мій текст ще раз.', content_format='plain',
         expected_revision=repo.get_scene(scene.id).revision, client_stats=stats)
     assert prose.ghost_rewrite.min_block_chars == GHOST_MIN_BLOCK_CHARS and prose.ghost_rewrite.blocks == 1
+
+
+OVERLAPS = json.loads((ROOT / 'tests/fixtures/ghost_overlap.json').read_text(encoding='utf-8'))
+
+
+@pytest.mark.parametrize('vector', OVERLAPS, ids=[v['name'] for v in OVERLAPS])
+def test_overlap_shared_vectors(vector):
+    """The page rewrite.obscurawriter.com counts the overlap in the browser by the same vectors (REWRITE-SITE)."""
+    assert overlap_4gram(vector['author'], vector['draft']) == vector['overlap']
