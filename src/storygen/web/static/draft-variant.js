@@ -1,6 +1,7 @@
 import {t,uiText,uiAttr} from './i18n.js';
 import {liveScene} from './workspace-status.js';
 import {materialLoadReason} from './run-readiness.js';
+import {chainBlocked} from './draft-chain.js';
 // SCENE-OUTLINE-S01: «Чернетка / Конспект» is remembered per scene (obscura.draftVariant.<sceneId>). A missing or throwing
 // storage (a private window) gives 'prose' and a plain draft run; a choice made there lives only until the page reloads.
 const PREFIX='obscura.draftVariant.',memory=new Map();
@@ -30,8 +31,10 @@ export function installDraftVariantMenu(document,state){
   const wrap=document.querySelector('#workspace-draft-variant-wrap'),toggle=document.querySelector('#workspace-draft-variant'),menu=document.querySelector('#workspace-draft-variant-menu');
   if(!wrap||!toggle||!menu)return ()=>{};
   const glyph=toggle.querySelector('.draft-variant-icon'),items=[...menu.querySelectorAll('[role="menuitemradio"]')];
+  // DRAFT-CHAIN: «Чернетка з вичиткою…» is an action of the menu, not a remembered choice.
+  const chain=menu.querySelector('[role="menuitem"]'),stops=chain?[...items,chain]:items;
   const setOpen=(open,focus)=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)(items.find(i=>i.getAttribute('aria-checked')==='true')||items[0])?.focus();else if(focus)toggle.focus()};
-  const move=(from,step)=>{const index=items.indexOf(from);items[(index+step+items.length)%items.length].focus()};
+  const move=(from,step)=>{const index=stops.indexOf(from);stops[(index+step+stops.length)%stops.length].focus()};
   // WORKSPACE-TRANSITION: the choice waits for the load; after a failed one it stays available.
   const blocked=()=>!!materialLoadReason(state);
   function sync(visible){
@@ -45,13 +48,14 @@ export function installDraftVariantMenu(document,state){
     uiAttr(toggle,'aria-label',()=>t('outline.variant_aria',{p0:name()}));  // the ▾ is hidden; «Чернетка» alone is a stage tab too
     uiAttr(toggle,'title',()=>[t('outline.variant_aria',{p0:name()}),materialLoadReason(state)].filter(Boolean).join('\n'));
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.variant===current));
+    if(chain){chain.setAttribute('aria-disabled',String(!!chainBlocked(state)));uiAttr(chain,'title',()=>chainBlocked(state))}
   }
   toggle.addEventListener('click',()=>{if(!blocked())setOpen(menu.hidden)});
-  toggle.addEventListener('keydown',event=>{if(blocked())return;if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);if(event.key==='ArrowUp')items.at(-1).focus()}});
+  toggle.addEventListener('keydown',event=>{if(blocked())return;if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);if(event.key==='ArrowUp')stops.at(-1).focus()}});
   menu.addEventListener('keydown',event=>{
-    const item=event.target.closest('[role="menuitemradio"]');if(!item)return;
+    const item=event.target.closest('[role^="menuitem"]');if(!item)return;
     if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();move(item,event.key==='ArrowDown'?1:-1)}
-    else if(event.key==='Home'||event.key==='End'){event.preventDefault();(event.key==='Home'?items[0]:items.at(-1)).focus()}
+    else if(event.key==='Home'||event.key==='End'){event.preventDefault();(event.key==='Home'?stops[0]:stops.at(-1)).focus()}
     else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false,true)}
     else if(event.key==='Tab')setOpen(false);
   });
@@ -59,6 +63,7 @@ export function installDraftVariantMenu(document,state){
     if(state.scene)setDraftVariant(state.scene.id,item.dataset.variant);
     setOpen(false,true);sync();document.dispatchEvent(new CustomEvent('draft-variant-changed'));
   });
+  chain?.addEventListener('click',()=>{if(chainBlocked(state))return;setOpen(false,true);document.dispatchEvent(new CustomEvent('draft-chain-open'))});
   document.addEventListener('click',event=>{if(!menu.hidden&&!menu.contains(event.target)&&!toggle.contains(event.target))setOpen(false)});
   sync();
   return sync;

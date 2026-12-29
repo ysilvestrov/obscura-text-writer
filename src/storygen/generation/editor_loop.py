@@ -337,6 +337,14 @@ def execute(worker,id):
             worker._save(run);worker.event(id,'state',{'state':run.state,'error':run.error})
 
 
+def _check_chain(repo,run,begun):
+    """DRAFT-CHAIN: the author agreed to one editor and to replacing one prose; the run may have waited since."""
+    if run.request.draft_chain is None:return
+    from .draft_chain import step_refusal
+    refusal=step_refusal(repo,run,begun)
+    if refusal is not None:raise ValueError(refusal)
+
+
 def _execute(worker,id):
     from .stages import execute_stage
     repo=worker.repo
@@ -344,6 +352,7 @@ def _execute(worker,id):
     from ..writing_mode import AUTHOR_WRITES, AuthorWritesBlocked, is_author
     # WRITING-MODE-S06 (R-49): before initialize() copies the source into a run-attributed draft.
     if is_author(repo,run.story_id):raise AuthorWritesBlocked(AUTHOR_WRITES)
+    _check_chain(repo,run,begun=False)
     if not progress(run):initialize(worker,run)
     while True:
         with worker.condition:
@@ -366,6 +375,7 @@ def _execute(worker,id):
         if completed is None and len(attempts)>=run.request.edit_pass_limit:
             finish(worker,run,'limit');return
         if completed is None:
+            _check_chain(repo,run,begun=True)
             settings=role(repo,run.story_id)
             ctx=context(repo,scene_id(run),settings,progress(run)['current_version_id'],run.id,loop_task=task_key(run),loop_pass=pass_index(run),
                 memory_approval=run.request.memory_approval)

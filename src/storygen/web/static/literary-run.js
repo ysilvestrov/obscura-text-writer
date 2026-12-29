@@ -66,6 +66,21 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
   return lines;
 }
 
+const unplacedNote=({title,comment,quotes,reason,scene})=>({title,comment,quotes:quotes.map(quote=>quote.text),reason:()=>t('literary.ui.unplaced_'+reason,{p0:scene})});
+function notesNode(notes,document){
+  const list=document.createElement('ul');
+  const add=(row,tag,value,className='')=>{const node=document.createElement(tag);if(className)node.className=className;if(typeof value==='function')uiText(node,'textContent',value);else node.textContent=value;row.append(node)};
+  for(const note of notes){
+    const row=document.createElement('li');
+    add(row,'strong',note.title);add(row,'p',note.reason,'muted');
+    for(const quote of note.quotes)add(row,'blockquote',quote);
+    add(row,'p',note.comment);list.append(row);
+  }
+  return list;
+}
+// The full text of the notes that did not become comments, as the server recorded them.
+export const noteList=(unplaced,document)=>notesNode(unplaced.map(unplacedNote),document);
+
 // What a run left, step by step: titles, lines and reasons are functions of the current language, notes are the model's text.
 // A run of one scene has no title; the step of the whole book is followed by the scenes it wrote into.
 export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
@@ -89,7 +104,7 @@ export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
     if(!lines.length)say(scope==='repeats'?'literary.ui.no_repeats':'literary.ui.no_notes');
     if(result.earlier_dropped)say('literary.ui.reviewed_without',result.earlier_dropped);
     if(result.series==='left_out')say('literary.ui.series_left_out');
-    row.notes=result.unplaced.map(({title,comment,quotes,reason,scene})=>({title,comment,quotes:quotes.map(quote=>quote.text),reason:()=>t('literary.ui.unplaced_'+reason,{p0:scene})}));
+    row.notes=result.unplaced.map(unplacedNote);
     return [row,...Object.entries(book?parts:{}).map(([id,part])=>({scene_id:id,title:title(id),link:true,notes:[],lines:[
       ...(part.placed?[()=>t('literary.ui.placed',{p0:part.placed})]:[]),...(part.repeats?[()=>t('literary.ui.repeats',{p0:part.repeats})]:[]),
       ...(part.created_draft?[()=>t('literary.ui.created_draft')]:[])]}))];
@@ -113,14 +128,7 @@ export function literaryResult(run,document=globalThis.document,scenes=[]){
       if(result.link)open(box,result,()=>t('literary.ui.open_draft'));
     }
     if(!result.notes.length)continue;
-    const list=document.createElement('ul');
-    for(const note of result.notes){
-      const row=document.createElement('li');
-      add(row,'strong',note.title);add(row,'p',note.reason,'muted');
-      for(const quote of note.quotes)add(row,'blockquote',quote);
-      add(row,'p',note.comment);list.append(row);
-    }
-    box.append(list);
+    box.append(notesNode(result.notes,document));
   }
   return box;
 }

@@ -45,6 +45,19 @@ FIX_ONLY = 'Параметри виправлення дозволені лиш�
 IMPACT_REMOVED = 'Перевірку впливу вилучено; скористайтеся валідацією книги'
 
 
+# DRAFT-CHAIN: the step of a chain and the run that makes it.
+CHAIN_STEPS = ('draft', 'edit', 'literary', 'rewrite')
+CHAIN_MISMATCH = 'Крок ланцюжка не відповідає запуску'
+CHAIN_INTERNAL = 'Ланцюжок чернетки з вичиткою запускається лише власною дією'
+
+
+class DraftChain(DomainModel):
+    """DRAFT-CHAIN: this run is one step of «Чернетка з вичиткою»; `id` is shared by the runs of the chain. Only the server
+    writes it (Worker.enqueue refuses it without the executors the author agreed to)."""
+    id: str = Field(min_length=1, max_length=64)
+    step: Literal['draft', 'edit', 'literary', 'rewrite']
+
+
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
@@ -87,7 +100,7 @@ class RunRequest(DomainModel):
     # 'place_compare' (LOCATION-ENTRIES-S16): the comparison of every scene waiting for it, or of `scene_id` only.
     compare_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     # 'literary' (LITERARY-EDITOR): notes of the literary editor on scene_id, or on the book without it. The plan the author
-    # saw is required; `literary_source` — the head of the scene to read, None for the later one; `literary_reading` — how to
+    # saw is required (in a step of DRAFT-CHAIN the server's own: the author agreed to the bound of the chain); `literary_source` — the head of the scene to read, None for the later one; `literary_reading` — how to
     # read the book, None for the setting of the role; `literary_scope` 'repeats' — no model; `literary_overview` — the book
     # by one request after the scenes. Defaults are not written.
     literary_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
@@ -124,8 +137,14 @@ class RunRequest(DomainModel):
     # R16-SUGGEST-S07: the key of the scene selection the author saw; required when the book does not fit whole.
     expected_selection: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
 
+    # DRAFT-CHAIN: not written while empty, so ordinary runs stay readable for an older build.
+    draft_chain: DraftChain | None = Field(default=None,exclude_if=lambda value: value is None)
+
     @model_validator(mode='after')
     def valid(self):
+        if self.draft_chain is not None:
+            step={'edit_loop':'edit','literary':'literary','rewrite':'rewrite'}.get(self.mode,self.stage if self.mode=='stage' and self.stage=='draft' else None)
+            if step!=self.draft_chain.step or self.scene_id is None:raise ValueError(CHAIN_MISMATCH)
         if self.review_contract_version is not None and (self.mode!='impact' or self.impact_protocol!=3):raise ValueError('Версія контракту дозволена лише для послідовної перевірки')
         if self.impact_protocol and self.mode!='impact':raise ValueError('Протокол перевірки дозволений лише для impact')
         if self.impact_plan_fingerprint and self.mode!='impact':raise ValueError('Знімок впливу дозволений лише для impact')
@@ -232,6 +251,8 @@ class Run(DomainModel):
     # MEMORY-CARRY: where a carry run stopped — failed_scene_id + memory_id (the memory head it could not carry), or
     # stopped_scene_id for a merge that must be confirmed; reason and detail for the author.
     checkpoint: dict | None = None
+    # DRAFT-CHAIN: by role, the model, limits and rates the author agreed to for the steps of the chain; never in an API answer.
+    chain_executors: dict | None = Field(default=None,exclude_if=lambda value: value is None)
     # STAGE-AUTO-RETRY (spec 2026-12-20 §2): the targets (scene_id, or 'prepare') that spent their one automatic retry.
     auto_retried: list[str] = Field(default_factory=list)
     created_at: str = Field(default_factory=now)

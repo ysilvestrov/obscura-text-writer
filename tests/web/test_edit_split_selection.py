@@ -79,9 +79,9 @@ def test_copyedit_storage_recheck_receives_split(tmp_path):
     seen = []
     original = repo.commit_copyedit_selection
 
-    def spy(*args):
+    def spy(*args, **kwargs):
         seen.append(args[-1])
-        return original(*args)
+        return original(*args, **kwargs)
     repo.commit_copyedit_selection = spy
     p = copyedit_review.copyedit_preview(repo, scene.id, attempt.id)
     copyedit_review.select_copyedits(repo, scene.id, attempt.id, [1], p['expected_revision'], p['proposal_fingerprint'], [0])
@@ -100,10 +100,10 @@ def test_copyedit_storage_rejects_partial_group_without_split(tmp_path):
     calls = []
     original = repo.commit_copyedit_selection
 
-    def drop_split(*args):
+    def drop_split(*args, **kwargs):
         # The service passed its own check with split; storage must recheck with the split it receives.
         calls.append(args)
-        return original(*args[:-1])
+        return original(*args[:-1], **kwargs)
     repo.commit_copyedit_selection = drop_split
     with pytest.raises(ValueError, match='Взаємозалежні правки речення'):
         copyedit_review.select_copyedits(repo, scene.id, attempt.id, [1], p['expected_revision'], p['proposal_fingerprint'], [0])

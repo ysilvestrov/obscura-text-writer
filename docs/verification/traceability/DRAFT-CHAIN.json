@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DRAFT-CHAIN-S01",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Чотири запуски з підставною моделлю, прийняття з позначкою; сторінка — модульні тести Node. Справжні моделі не викликаються; повний шлях у браузері — tests/web/browser/draft-chain.spec.mjs.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_the_draft_ends_edited_and_rewritten",
+        "tests/generation/test_draft_chain.py::test_the_decisions_say_that_nobody_looked",
+        "tests/generation/test_draft_chain.py::test_a_choice_of_the_author_is_not_marked",
+        "tests/generation/test_draft_chain.py::test_an_old_prose_is_not_edited_instead_of_the_new_draft",
+        "tests/generation/test_draft_chain.py::test_edits_of_the_passes_before_a_failed_one_are_accepted",
+        "tests/generation/test_draft_chain.py::test_the_worker_takes_the_whole_chain_itself",
+        "tests/web/test_draft_chain_api.py::test_a_chain_goes_from_its_preview_to_the_end",
+        "tests/web/test_draft_chain_ui.py::test_the_page",
+        "tests/web/test_draft_chain_ui.py::test_story_page_has_the_item_and_the_dialog",
+        "tests/web/test_draft_chain_api.py::test_the_history_names_the_versions_the_chain_accepted"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S02",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Кінець без зауваг і без змін переписування.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_a_stylist_without_changes_passes_the_draft_on",
+        "tests/generation/test_draft_chain.py::test_without_notes_the_draft_takes_the_edited_text",
+        "tests/generation/test_draft_chain.py::test_without_notes_and_edits_no_version_is_added",
+        "tests/generation/test_draft_chain.py::test_a_rewrite_without_changes_ends_with_the_notes_left"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S03",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Перегляд, межа й відмови; ціни з підставного тарифу.",
+      "tests": [
+        "tests/generation/test_draft_chain_control.py::test_the_preview_names_the_steps_and_writes_nothing",
+        "tests/generation/test_draft_chain_control.py::test_the_bound_counts_every_call_at_its_limits",
+        "tests/generation/test_draft_chain_control.py::test_the_preview_says_that_the_prose_is_replaced",
+        "tests/generation/test_draft_chain_control.py::test_the_preview_refuses",
+        "tests/generation/test_draft_chain_control.py::test_a_run_of_the_scene_refuses_a_chain",
+        "tests/generation/test_draft_chain_control.py::test_a_review_of_another_scene_refuses_a_chain",
+        "tests/generation/test_draft_chain_control.py::test_a_scene_behind_a_stopped_memory_is_refused_before_any_call",
+        "tests/generation/test_draft_chain_control.py::test_a_start_needs_the_plan_the_author_saw",
+        "tests/generation/test_draft_chain_control.py::test_a_repeated_start_returns_the_same_run",
+        "tests/web/test_draft_chain_api.py::test_another_plan_starts_nothing"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S04",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Зміна тексту й коментарів між кроками, у черзі, під час виклику й після збою.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_a_draft_of_the_author_is_never_written_over",
+        "tests/generation/test_draft_chain.py::test_notes_on_the_raw_draft_stop_the_chain",
+        "tests/generation/test_draft_chain.py::test_a_draft_changed_during_the_rewrite_is_not_reported_as_done",
+        "tests/generation/test_draft_chain_safety.py::test_a_change_before_the_review_begins_stops_it_without_a_call",
+        "tests/generation/test_draft_chain_safety.py::test_a_failed_review_is_not_continued_over_a_changed_scene",
+        "tests/generation/test_draft_chain_safety.py::test_a_draft_written_while_the_first_step_waits_is_kept_until_the_author_agrees",
+        "tests/generation/test_draft_chain_safety.py::test_a_draft_older_than_the_chain_needs_no_warning",
+        "tests/generation/test_draft_chain_safety.py::test_a_prose_written_before_the_edits_began_is_kept_until_the_author_agrees",
+        "tests/generation/test_draft_chain_safety.py::test_a_prose_written_during_the_draft_is_kept"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S05",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Зміна ролі й ставок перед кроком. Ставка, що зросла посеред кроку, діє до його кінця.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_a_changed_role_stops_before_its_step",
+        "tests/generation/test_draft_chain.py::test_only_a_dearer_model_stops_the_chain",
+        "tests/generation/test_draft_chain_control.py::test_new_terms_are_agreed_to_and_go_on",
+        "tests/generation/test_draft_chain_safety.py::test_a_role_changed_while_its_step_waits_is_not_called",
+        "tests/generation/test_draft_chain_safety.py::test_an_editor_changed_between_its_passes_is_not_called"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S06",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Стоп і пауза під час кроку й між кроками; стан під час переходу.",
+      "tests": [
+        "tests/generation/test_draft_chain_control.py::test_a_stop_during_a_step_ends_the_chain",
+        "tests/generation/test_draft_chain_control.py::test_a_stop_right_after_a_step_holds_the_next_one",
+        "tests/generation/test_draft_chain_control.py::test_a_stop_from_an_earlier_run_reaches_the_current_one",
+        "tests/generation/test_draft_chain_control.py::test_a_finished_chain_is_not_stopped",
+        "tests/generation/test_draft_chain_safety.py::test_a_pause_during_a_step_holds_the_next_one",
+        "tests/generation/test_draft_chain_safety.py::test_a_stop_before_the_program_closed_stays_final",
+        "tests/generation/test_draft_chain_safety.py::test_the_state_is_not_read_in_the_middle_of_a_transition",
+        "tests/generation/test_draft_chain_safety.py::test_a_result_outside_the_chain_can_be_cancelled"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S07",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Збій, пропуск, закриття програми й зниклий процес на кожному кроці.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_a_failed_step_goes_no_further",
+        "tests/generation/test_draft_chain.py::test_a_skipped_review_stops_with_its_reason",
+        "tests/generation/test_draft_chain.py::test_a_repeated_transition_queues_nothing_more",
+        "tests/generation/test_draft_chain.py::test_a_process_lost_after_the_acceptance_goes_on_from_it",
+        "tests/generation/test_draft_chain.py::test_a_process_lost_after_the_copy_makes_no_second_one",
+        "tests/generation/test_draft_chain_control.py::test_a_failed_step_is_repeated_and_the_chain_ends",
+        "tests/generation/test_draft_chain_control.py::test_passes_already_made_are_not_counted_again",
+        "tests/generation/test_draft_chain_control.py::test_a_stylist_cut_short_every_time_ends_the_chain",
+        "tests/generation/test_draft_chain_control.py::test_a_skipped_review_gets_a_new_run",
+        "tests/generation/test_draft_chain_control.py::test_a_continuation_needs_the_plan_the_author_saw",
+        "tests/generation/test_draft_chain_control.py::test_nothing_goes_on_by_itself_after_a_restart",
+        "tests/generation/test_draft_chain_control.py::test_a_process_lost_between_the_steps_can_go_on",
+        "tests/generation/test_draft_chain_control.py::test_a_new_chain_takes_the_place_of_a_stopped_one",
+        "tests/generation/test_draft_chain_safety.py::test_a_program_closed_during_a_step_lets_the_chain_go_on",
+        "tests/generation/test_draft_chain_safety.py::test_a_review_lost_after_its_notes_were_written_is_repeated",
+        "tests/generation/test_draft_chain_safety.py::test_a_rewrite_lost_before_its_acceptance_goes_on_and_holds_no_new_chain",
+        "tests/web/test_draft_chain_api.py::test_a_stopped_chain_is_continued_with_its_own_preview",
+        "tests/generation/test_draft_chain_safety.py::test_the_end_names_the_accepted_rewrite_and_not_a_later_draft"
+      ]
+    },
+    {
+      "id": "DRAFT-CHAIN-S08",
+      "requirement": "DRAFT-CHAIN",
+      "scope": "Відмови ззовні й склад відповідей API.",
+      "tests": [
+        "tests/generation/test_draft_chain.py::test_ordinary_requests_and_runs_keep_their_format",
+        "tests/generation/test_draft_chain.py::test_only_the_chain_queues_its_steps",
+        "tests/generation/test_draft_chain_control.py::test_a_start_takes_no_id_of_another_run",
+        "tests/generation/test_draft_chain_safety.py::test_the_ordinary_continuation_refuses_a_step_of_a_chain",
+        "tests/web/test_draft_chain_api.py::test_the_agreed_terms_stay_on_the_server",
+        "tests/web/test_draft_chain_api.py::test_the_chat_does_not_run_a_chain",
+        "tests/web/test_draft_chain_api.py::test_a_step_the_author_accepts_shows_no_terms",
+        "tests/web/test_draft_chain_api.py::test_the_list_of_runs_shows_no_terms"
+      ]
+    }
+  ]
+}

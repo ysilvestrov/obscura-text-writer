@@ -11,6 +11,7 @@ def commit_copyedit_selection(
     fingerprint: str,
     warnings,
     split=(),
+    mode: str = 'manual',
 ) -> dict:
     from .context_view import ContextView
     from .invalidation import invalidate_in_transaction
@@ -76,7 +77,7 @@ def commit_copyedit_selection(
         if previous and previous != ref.id:
             invalidate_in_transaction(repo, db, [previous], exclude=[ref.id])
         repo._touch_story(db, scene.story_id)
-        record_decision(attempt, scene, indices, ref.id, 'manual', warnings, split)
+        record_decision(attempt, scene, indices, ref.id, mode, warnings, split)
         if attempt.context['copyedit_proposal']['protocol_version']==2:
             from ..rewrite_diff import rewrite_warnings
             attempt.context['copyedit_decisions'][-1]['rewrite_warnings']=rewrite_warnings(original,view.read_text(ref.id),[proposal.edits[i] for i in indices])

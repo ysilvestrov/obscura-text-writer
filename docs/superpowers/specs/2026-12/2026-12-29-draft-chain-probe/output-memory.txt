@@ -1,0 +1,28 @@
+
+scene 1 draft | ready True | can_confirm False | None
+scene 1 edit_loop | ready True | can_confirm False | None
+scene 2 draft | ready True | can_confirm False | None
+scene 2 edit_loop | ready True | can_confirm False | None
+scene 3 draft | ready False | can_confirm False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+scene 3 edit_loop | ready False | can_confirm True | Попередня пам’ять потребує авторського підтвердження
+scene 4 draft | ready False | can_confirm False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+scene 4 edit_loop | ready False | can_confirm True | Попередня пам’ять потребує авторського підтвердження
+scene 1 rewrite | ready True | None
+scene 2 rewrite | ready True | None
+scene 3 rewrite | ready False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+scene 4 rewrite | ready False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+.
+scene 1 draft | ready True | can_confirm False | None
+scene 1 edit_loop | ready True | can_confirm False | None
+scene 2 draft | ready True | can_confirm False | None
+scene 2 edit_loop | ready True | can_confirm False | None
+scene 3 draft | ready False | can_confirm False | Сцена «Сцена 1»: пам’ять не вдалося перенести на нову пам’ять попередньої сцени — створіть нову пам’ять цієї сцени
+scene 3 edit_loop | ready False | can_confirm True | Попередня пам’ять потребує авторського підтвердження
+scene 4 draft | ready False | can_confirm False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+scene 4 edit_loop | ready False | can_confirm False | Спершу оновіть пам’ять попередньої сцени
+scene 1 rewrite | ready True | None
+scene 2 rewrite | ready True | None
+scene 3 rewrite | ready False | Сцена «Сцена 1»: пам’ять не вдалося перенести на нову пам’ять попередньої сцени — створіть нову пам’ять цієї сцени
+scene 4 rewrite | ready False | Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї
+.
+2 passed in 4.81s

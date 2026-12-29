@@ -45,7 +45,7 @@ def selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerp
     return dict(text=text,selected_indices=indices,proposal_fingerprint=fingerprint,warnings=[])
 
 
-def apply_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None):
+def apply_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None,auto=False):
     selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups,author_variants)
     from ..storage.rewrite_store import publish_rewrite_selection
-    return publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups,author_variants)
+    return publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups,author_variants,auto)

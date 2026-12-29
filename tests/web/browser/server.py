@@ -22,6 +22,10 @@ def forbidden_gateway(*args, **kwargs):
                 cancel.wait(15)
                 yield GenerationEvent(type='cancelled')
                 return
+            if context.settings.provider.model in CHAIN_ANSWERS:
+                yield GenerationEvent(type='delta',text=CHAIN_ANSWERS[context.settings.provider.model][context.stage])
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+                return
             if context.stage=='publication_suggest' and context.settings.provider.model=='synthetic-card-writer':
                 # R16-SUGGEST-S07: a card proposal for the long book (neutral text).
                 import json
@@ -139,6 +143,18 @@ def core_review_fixture(repo,story):
     attempt=execute_stage(repo,s2.id,'memory',build_context(repo,s2.id,'memory',role),Gateway(),threading.Event(),lambda _:None)
     assert attempt.state=='completed',attempt.error
     return {'story_id':story.id,'scene_id':s2.id,'first_scene_id':s1.id}
+
+
+# DRAFT-CHAIN: what the models of the chain answer at each step (neutral text about a park walk).
+CHAIN_FINAL='Лєра йшла алеєю.\n\nЛіхтарі ледь блимали. Вона не поспішала додому.'
+CHAIN_ANSWERS={
+    'chain-writer':{'draft':'Лєра йшла алеєю.\n\nЛіхтарі горіли. Вона не поспішала до дому.','rewrite':CHAIN_FINAL},
+    'chain-editor':{'edit':'Лєра йшла алеєю.\n\nЛіхтарі горіли. Вона не поспішала додому.'},
+    'chain-literary':{'literary':'{"notes":[{"title":"Пласко","quotes":[{"scene":1,"text":"Ліхтарі горіли"}],"comment":"Оживіть образ."},'
+                                 '{"title":"Чуже місце","quotes":[{"scene":1,"text":"Цього в сцені немає"}],"comment":"Перевірте."}]}'},
+    'chain-silent':{'literary':'{"notes":[]}'},
+    'chain-unusable':{'literary':'{"notes":['},
+}
 
 
 # ONBOARDING-WIZARD: the fake OpenRouter. «sk-or-v1-good» is a paid key, «sk-or-v1-free» a free-tier one, anything else
@@ -1073,6 +1089,29 @@ def main():
                 size=len(full.system_text)+len(full.user_text)-len(series_block(view,view.story,scene,limit=settings.max_input_chars).text)
                 save_role_settings(repo,story.id,'literary',settings.model_copy(update={'max_input_chars':size}),repo.get_story(story.id).revision)
             return dict(story_id=story.id,first_id=ids[0],second_id=ids[1])
+
+        @app.post('/test-draft-chain')
+        def draft_chain_fixture(editor: str = 'chain-editor', literary: str = 'chain-literary', prose: bool = False):
+            """DRAFT-CHAIN: a scene with a brief and the three roles of the chain, all local (neutral text, no budget).
+            `editor`, `literary`: the models of the roles; `synthetic-slow` holds a step, `chain-unusable` fails the review."""
+            import json
+            from storygen.generation.dependencies import save_manual_prose
+            story=rated_story('Вечірній парк')
+            scene=repo.create_scene(story.id,SceneCreate(title='Ліхтарі',beats='Лєра йде парком.'))
+            repo.create_scene(story.id,SceneCreate(title='Міст',beats='Лєра чекає на мосту.'))
+            brief=repo.save_version(story.id,scene.id,'brief',json.dumps(dict(objective='Прогулянка',beats=['Лєра йде алеєю.'],constraints=[],proposed_changes=[]),ensure_ascii=False),[])
+            repo.set_head(scene.id,'brief',brief.id,repo.get_scene(scene.id).revision)
+            if prose:save_manual_prose(repo,scene.id,'Стара проза.',repo.get_scene(scene.id).revision)
+            for role,model in (('writer','chain-writer'),('editor',editor),('literary',literary)):chain_role(story.id,role,model)
+            return dict(story_id=story.id,scene_id=scene.id)
+
+        @app.post('/test-draft-chain/role')
+        def chain_role(story_id: str, role: str, model: str):
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            values={'edit_mode':'diff','edit_pass_limit':3} if role=='editor' else {}
+            save_role_settings(repo,story_id,role,RoleSettings(provider=ProviderSettings(model=model),context_tokens=32768,**values),repo.get_story(story_id).revision)
+            return {'ok':True}
 
         @app.post('/test-memory-build')
         def memory_build_fixture(series: bool = False, narrow: bool = False):

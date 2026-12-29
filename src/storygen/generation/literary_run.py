@@ -35,6 +35,11 @@ def publish(run) -> dict:
 
 
 def _close(coordinator, run, state):
+    if state == 'cancelled' and run.request.draft_chain is not None:  # DRAFT-CHAIN: closing the program is not «Стоп»
+        from .draft_chain import state_after_close
+        state = state_after_close(coordinator, run)
+        if state == 'interrupted':  # the checkpoint keeps the step for «Продовжити вичитку»
+            return _finish(coordinator, run, state)
     run.checkpoint = publish(run)
     _finish(coordinator, run, state)
 
@@ -46,6 +51,11 @@ def _unchanged(view, seen: dict[str, str], now: dict[str, str]) -> bool:
 
 
 def _settings(coordinator, run):
+    if run.request.draft_chain is not None:
+        from .draft_chain import step_refusal
+        refusal = step_refusal(coordinator.repo, run, begun=bool(run.checkpoint['retried']))
+        if refusal is not None:
+            raise Stopped(refusal)
     settings = literary_role(coordinator.repo, run.story_id)
     if settings is None:
         raise Stopped(NO_ROLE)
@@ -115,6 +125,9 @@ def _scene_step(coordinator, run, scene_id) -> dict | None:
     scene = next((item for item in view.list_scenes(run.story_id) if item.id == scene_id), None)
     source, seen = request.literary_source, run.checkpoint['versions']
     skipped = SCENE_CHANGED if scene is None else skip_reason(repo, view, scene, source)
+    if skipped is None and request.draft_chain is not None:  # after the revisions above: a later change is a conflict
+        from .draft_chain import review_refusal
+        skipped = review_refusal(repo, run)
     context = None
     if skipped is None and with_model:
         try:
@@ -180,7 +193,7 @@ def execute(coordinator, run_id: str) -> None:
             run = coordinator.get_run(run_id)
             if _cancelling(coordinator, run):
                 return _close(coordinator, run, 'cancelled')
-            if run.state in {'pause_requested', 'paused'}:
+            if run.state in {'pause_requested', 'paused'} and (run.checkpoint['pending'] or run.request.draft_chain is None):
                 return _finish(coordinator, run, 'paused')
             if not run.checkpoint['pending']:
                 return _close(coordinator, run, 'completed')

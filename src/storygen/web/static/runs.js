@@ -1,6 +1,7 @@
 import {runPlanText} from './amounts.js';
 import {factConfirmationText} from './fact-run.js';
 import {literaryResult} from './literary-run.js';
+import {chainMessage,chainPending,chainResult,chainStepText} from './draft-chain.js';
 import {showDiagnostic} from './role-settings-link.js';
 import {setMaterialLabel} from './material-label.js';
 import {confirmDialog} from './dialogs.js';
@@ -9,12 +10,12 @@ import {live as liveLabel,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diag
 import {acceptedContinuation} from './acceptance.js';
 import {violationDetails} from './memory-violations.js';
 import {revealTakesFocus,runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,addRunCost,addAttemptCosts,bookStopKeys,editorStopped,runCostText} from './run-summary.js';
-import {trackRun} from './run-connection.js';
+import {trackRun,RETRY_MS} from './run-connection.js';
 import {progressText,autoRetryText} from './run-progress.js';
 import {revealBlocked,bookResumeInRow,finishKey} from './book-validation-state.js';
 import {api,json,notice} from './api.js';
 import {state,refresh,loadBuffer,textEditor} from './editor.js';
-import {registerWorkspaceCommand} from './workspace-commands.js';
+import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
 import {authorMode} from './workspace-state.js';
 // R-49 (WRITING-MODE-S09): runs that write prose are not offered in a «Пишу сам» story.
 const PROSE_OPERATIONS=new Set(['draft','edit_loop','scene','remaining']);
@@ -34,6 +35,10 @@ let continuation=null,primaryPosting=false;
 let retryWait=null,retryNode=null;
 // R20-WORKSPACE-S12: {runId, gone} while the followed run has no connection; `gone` is the server's error once it no longer has the run.
 let connection=null,connectionNode=null;
+// DRAFT-CHAIN: the `chain` block of the followed run; a run of its own has none.
+let runChain={runId:null,data:null};
+const setChain=(runId,data)=>{runChain={runId,data:data??null}};
+const chainOf=run=>run&&runChain.runId===run.id?runChain.data:null;
 let tabId;try{tabId=sessionStorage.getItem('storygen.tab')||crypto.randomUUID();sessionStorage.setItem('storygen.tab',tabId)}catch{tabId=null}
 const pendingKey=()=>`storygen.primary.pending.${state.storyId}.${tabId}`;
 function pendingPrimary(){try{return JSON.parse(sessionStorage.getItem(pendingKey())||'null')}catch{return null}}
@@ -56,7 +61,7 @@ async function reconcilePrimaryOnce(){
   if(pending.storageKey)sessionStorage.removeItem(pending.storageKey);setPendingPrimary(null);document.dispatchEvent(new CustomEvent('workspace-primary-recovered',{detail:run}));await follow(run,{reveal:true});return run;
 }
 const actions=[];
-function updateControls(){for(const item of actions){let reason=item.operation?operationReason(state,readiness?.operations[item.operation],item.operation):['latest','proposal','apply'].includes(item.action)?materialReason(item.action,state,historyRuns):item.action==='accepted'?operationReason(state,{ready:!!continuation,reason:t("m_7795d03d9c33")},'accepted'):item.action?controlReason(item.action,active):'';if(['resume','repeat'].includes(item.action))reason=reason||operationReason(state,pendingReadiness,'resume')||auditResumeReason(pendingReadiness);if(item.action==='resume')uiText(item.button,"textContent",()=>(auditFinishable(pendingReadiness)?t(finishKey(active)):t("m_a50d268827d2")));if(item.busy)reason=t("m_08ee1e43995d");item.button.disabled=!!reason;uiText(item.button,"title",()=>(diagnostic(reason)));uiText(item.hint,"textContent",()=>(diagnostic(reason)));item.button.setAttribute('aria-describedby',item.hint.id);if(['pause','cancel','resume','repeat','accepted'].includes(item.action))item.wrapper.hidden=['resume','repeat'].includes(item.action)?!!controlReason(item.action,active):!!reason;if(item.action==='resume'&&!bookResumeInRow(active,state.view?.scenes,auditFinishable(pendingReadiness)))item.wrapper.hidden=true;if(PROSE_OPERATIONS.has(item.operation))item.wrapper.hidden=authorMode(state)}}
+function updateControls(){for(const item of actions){let reason=item.operation?operationReason(state,readiness?.operations[item.operation],item.operation):['latest','proposal','apply'].includes(item.action)?materialReason(item.action,state,historyRuns):item.action==='chain'?(chainOf(active)?.can_continue?'':t("m_aa885dcd2fb6")):item.action==='accepted'?operationReason(state,{ready:!!continuation,reason:t("m_7795d03d9c33")},'accepted'):item.action?controlReason(item.action,active):'';if(['resume','repeat'].includes(item.action))reason=reason||operationReason(state,pendingReadiness,'resume')||auditResumeReason(pendingReadiness);if(item.action==='resume')uiText(item.button,"textContent",()=>(auditFinishable(pendingReadiness)?t(finishKey(active)):t("m_a50d268827d2")));if(item.busy)reason=t("m_08ee1e43995d");item.button.disabled=!!reason;uiText(item.button,"title",()=>(diagnostic(reason)));uiText(item.hint,"textContent",()=>(diagnostic(reason)));item.button.setAttribute('aria-describedby',item.hint.id);if(['pause','cancel','resume','repeat','accepted','chain'].includes(item.action))item.wrapper.hidden=['resume','repeat'].includes(item.action)?!!controlReason(item.action,active):!!reason;if(item.action==='resume'&&!bookResumeInRow(active,state.view?.scenes,auditFinishable(pendingReadiness)))item.wrapper.hidden=true;if(PROSE_OPERATIONS.has(item.operation))item.wrapper.hidden=authorMode(state)}}
 // VALID-UI-S08: the book validation's jump and panel follow the same «nothing left to check» as the row's resume.
 function sharePending(runId){const finishable=runId!==null&&auditFinishable(pendingReadiness);if(state.workspaceFinishable?.runId===runId&&state.workspaceFinishable?.value===finishable)return;state.workspaceFinishable={runId,value:finishable};document.dispatchEvent(new CustomEvent('workspace-finishable'))}
 // RUN-AUTO-RETRY §5: a stopped run refused only because the memory carry still runs (`carry_pending`) is read again
@@ -91,7 +96,7 @@ async function loadPending({silent=false}={}){
     const [result,details]=await Promise.all([api(`/api/runs/${runId}/readiness`),api(`/api/runs/${runId}`)]);
     const task=details.run.tasks[details.run.cursor];
     let candidate=null;
-    if(['alternative','needs_review'].includes(details.run.state)&&task?.scene_id){
+    if(['alternative','needs_review'].includes(details.run.state)&&task?.scene_id&&!details.run.request.draft_chain){
       const history=await api(`/api/scenes/${task.scene_id}/versions`);
       candidate=acceptedContinuation(details.run,details.attempts,history.scene,history.versions,history.acceptances||[]);
     }
@@ -204,8 +209,8 @@ function revealRun({scroll=true}={}){
   if(revealTakesFocus(document.activeElement))(title||summaryNode)?.focus?.({preventScroll:true});
 }
 function applyExpanded(run){runPrefs=syncRunPrefs(run,runPrefs);const open=runExpanded(run,runPrefs);status.classList.toggle('expanded',open);summaryNode?.setAttribute('aria-expanded',String(open))}
-function summaryButton(run){const b=document.createElement('button');b.type='button';b.className='run-summary';const text=document.createElement('span');text.className='run-summary-text';uiText(text,'textContent',()=>runSummaryText(run,names[run.state]||run.state,runModeKey(run)?t(runModeKey(run)):''));b.append(text);const cost=runCostText(runCosts,run.id);if(cost){const c=document.createElement('span');c.className='run-summary-cost';c.textContent=cost;const usage=JSON.stringify(runCosts.lastUsage);uiAttr(c,'title',()=>t('workspace.run_cost_title',{p0:usage}));b.append(c)}const mark=runNoticeMark(run);if(mark){const m=document.createElement('span');m.className='run-summary-mark';m.textContent=mark;b.append(m)}uiAttr(b,'title',()=>t('workspace.run_details'));b.setAttribute('aria-controls','run-status');b.onclick=()=>{const current=active?.id===run.id?active:run;runPrefs=toggleRunExpansion(current,runPrefs);applyExpanded(current)};summaryNode=b;return b}
-function draw(run){const focused=document.activeElement,refocus=!!focused?.classList?.contains?.('run-progress-title')&&!!status.contains?.(focused);if(active?.id!==run.id||!terminal.has(run.state))stopCarryPoll();active=run;state.workspaceRun=run;document.dispatchEvent(new CustomEvent('workspace-run-state',{detail:run}));status.dataset.kind=run.warning&&run.state!=='failed'?'warning':runKind(run.state);status.setAttribute('role',run.state==='failed'?'alert':'status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));const plan=run.planned_telemetry,progress=progressOf(run);if(run.request?.mode==='memory_carry'){const carry=document.createElement('p');carry.className='muted run-detail';uiText(carry,'textContent',()=>t('run.memory_carry_plan'));status.append(carry)}else if(progress){/* an evaluate run (or a legacy one) has progress but no plan: the block without N or bound, then «План: невідомо» */progressNode=progressBlock(run,progress);status.append(progressNode);if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}}else if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}else{const summary=document.createElement('p');summary.className='muted run-detail';uiText(summary,'textContent',()=>{const models=[...Object.values(plan.roles||{}),...(plan.evaluator?[plan.evaluator]:[])].map(value=>`${value.provider} / ${value.model}`).join(', ')||t('workspace.unknown');/* VALID-RUN: a scene check reads the links of the scene, not one input material */return runPlanText(run.request.mode,models,plan.calls,t(({draft:'m_e9d875d4120b',prose:'m_9c685577453c',plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1'})[run.request.editor_source_head||({brief:'plan',draft:'brief',memory:'prose'})[run.request.stage]]||'workspace.unknown'))});status.append(summary)}for(const message of [...new Set([run.error,run.warning].filter(Boolean))]){const e=document.createElement('p');e.className='run-detail';/* ROLE-SETTINGS-LINK: an error that asks to change a role links to its settings */if(message===run.warning)uiText(e,"textContent",()=>diagnosticLines(message));else showDiagnostic(e,message,run.story_id,document);status.append(e)}const literary=literaryResult(run,document,state.view?.scenes||[]);if(literary)status.append(literary);showRetryWait(run);showConnection(run);uiText(elapsed,"textContent",()=>(terminal.has(run.state)?'':elapsed.textContent));status.append(elapsed);applyExpanded(run);cancelLook(run);updateControls();if(refocus)(progressNode?.querySelector?.('.run-progress-title')||summaryNode)?.focus?.({preventScroll:true});if(run.state==='failed')showViolations(run);if(terminal.has(run.state))loadPending()}
+function summaryButton(run){const b=document.createElement('button');b.type='button';b.className='run-summary';const text=document.createElement('span');text.className='run-summary-text';uiText(text,'textContent',()=>runSummaryText(run,names[run.state]||run.state,chainStepText(run)||(runModeKey(run)?t(runModeKey(run)):'')));b.append(text);const cost=runCostText(runCosts,run.id);if(cost){const c=document.createElement('span');c.className='run-summary-cost';c.textContent=cost;const usage=JSON.stringify(runCosts.lastUsage);uiAttr(c,'title',()=>t('workspace.run_cost_title',{p0:usage}));b.append(c)}const mark=runNoticeMark(run);if(mark){const m=document.createElement('span');m.className='run-summary-mark';m.textContent=mark;b.append(m)}uiAttr(b,'title',()=>t('workspace.run_details'));b.setAttribute('aria-controls','run-status');b.onclick=()=>{const current=active?.id===run.id?active:run;runPrefs=toggleRunExpansion(current,runPrefs);applyExpanded(current)};summaryNode=b;return b}
+function draw(run){const focused=document.activeElement,refocus=!!focused?.classList?.contains?.('run-progress-title')&&!!status.contains?.(focused);if(active?.id!==run.id||!terminal.has(run.state))stopCarryPoll();active=run;state.workspaceRun=run;document.dispatchEvent(new CustomEvent('workspace-run-state',{detail:run}));status.dataset.kind=run.warning&&run.state!=='failed'?'warning':runKind(run.state);status.setAttribute('role',run.state==='failed'?'alert':'status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));const plan=run.planned_telemetry,progress=progressOf(run);if(run.request?.mode==='memory_carry'){const carry=document.createElement('p');carry.className='muted run-detail';uiText(carry,'textContent',()=>t('run.memory_carry_plan'));status.append(carry)}else if(progress){/* an evaluate run (or a legacy one) has progress but no plan: the block without N or bound, then «План: невідомо» */progressNode=progressBlock(run,progress);status.append(progressNode);if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}}else if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}else{const summary=document.createElement('p');summary.className='muted run-detail';uiText(summary,'textContent',()=>{const models=[...Object.values(plan.roles||{}),...(plan.evaluator?[plan.evaluator]:[])].map(value=>`${value.provider} / ${value.model}`).join(', ')||t('workspace.unknown');/* VALID-RUN: a scene check reads the links of the scene, not one input material */return runPlanText(run.request.mode,models,plan.calls,t(({draft:'m_e9d875d4120b',prose:'m_9c685577453c',plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1'})[run.request.editor_source_head||({brief:'plan',draft:'brief',memory:'prose'})[run.request.stage]]||'workspace.unknown'))});status.append(summary)}for(const message of [...new Set([run.error,run.warning].filter(Boolean))]){const e=document.createElement('p');e.className='run-detail';/* ROLE-SETTINGS-LINK: an error that asks to change a role links to its settings */if(message===run.warning)uiText(e,"textContent",()=>diagnosticLines(message));else showDiagnostic(e,message,run.story_id,document);status.append(e)}const literary=literaryResult(run,document,state.view?.scenes||[]);if(literary)status.append(literary);const chain=chainResult(run,chainOf(run),document);if(chain)status.append(chain);showRetryWait(run);showConnection(run);uiText(elapsed,"textContent",()=>(terminal.has(run.state)?'':elapsed.textContent));status.append(elapsed);applyExpanded(run);cancelLook(run);updateControls();if(refocus)(progressNode?.querySelector?.('.run-progress-title')||summaryNode)?.focus?.({preventScroll:true});if(run.state==='failed')showViolations(run);if(terminal.has(run.state))loadPending()}
 // RUN-AUTO-RETRY: the wait line of a running run, in place: other lines of the card (a model line, «no usage») and the
 // focus stay. In draw() it goes before the elapsed time, which is not yet back in the card; later, right before it.
 function showRetryWait(run){retryNode?.remove();retryNode=null;const wait=retryWait?.runId===run.id&&run.state==='running'?retryWait:null;if(!wait)return;const p=document.createElement('p');p.className='run-auto-retry';uiText(p,'textContent',()=>autoRetryText(wait,run));retryNode=p;if(elapsed.isConnected)elapsed.before(p);else status.append(p)}
@@ -223,29 +228,64 @@ async function showViolations(run){
   }catch{/* Діагностика необов’язкова: помилка запиту не заважає стану запуску. */}
 }
 setInterval(()=>{if(active&&!terminal.has(active.state)&&!connection?.gone)uiText(elapsed,"textContent",()=>(t("m_61cb5f9a3bb9",{p0:(Math.floor((Date.now()-started)/1000))})))},1000);
-async function follow(run,{reveal=false,scroll=true}={}){
+// DRAFT-CHAIN: the server has queued the next run of the chain; the row goes on with it, open if it was open.
+async function followNext(from,id){
+  const epoch=followEpoch;
+  for(;;){
+    try{
+      const next=(await api('/api/runs/'+id,{fresh:true})).run;
+      if(epoch!==followEpoch)return;
+      if(runPrefs.expandedRun===from)runPrefs={...runPrefs,expandedRun:id};
+      return await follow(next,{opensDraft:true});
+    }catch(error){
+      if(epoch!==followEpoch)return;
+      if(error.status===404){notice(error.message,'error');return}
+      await new Promise(resolve=>setTimeout(resolve,RETRY_MS));
+      if(epoch!==followEpoch)return;
+    }
+  }
+}
+// The end of a chain opens «Чернетка» where the author still is; over unsaved text only the row says so.
+async function openChainDraft(run){
+  if(state.scene?.id!==run.request.scene_id||state.dirty||state.saving||state.characterDirty||state.pendingBrief||state.bufferOrigin==='history')return;
+  await invokeWorkspaceCommand('show','draft');
+}
+async function follow(run,{reveal=false,scroll=true,opensDraft=false}={}){
   const epoch=++followEpoch;let waitingWhole=false;
   if(reveal)runPrefs={...runPrefs,expandedRun:run.id};
   tracker?.stop();tracker=null;connection=null;started=Date.parse(run.created_at);live.hidden=false;
   if('planned_telemetry' in run)draw(run);else drawPending(run);
-  const saved=await api('/api/runs/'+run.id);if(epoch!==followEpoch)return;setProgress(run.id,saved.progress);
+  const saved=await api('/api/runs/'+run.id);if(epoch!==followEpoch)return;setProgress(run.id,saved.progress);setChain(run.id,saved.chain);
+  if(saved.chain?.next_run_id)return followNext(run.id,saved.chain.next_run_id);
+  const between=terminal.has(saved.run.state)&&chainPending(saved.chain);  // the next step is being queued
+  if(between)saved.run={...saved.run,state:'running'};
   // RUN-AUTO-RETRY: a reloaded page learns of a running wait from the server; the event replay below keeps it in step.
   retryWait=saved.auto_retry_pending?{runId:run.id,scene_id:saved.auto_retry_pending.scene_id??null,stage:saved.auto_retry_pending.stage}:null;draw(saved.run);if(reveal)revealRun({scroll});uiText(live,"textContent",()=>(saved.partial));
   const attempt=saved.attempts?.at(-1);if(attempt?.created_at)started=Date.parse(attempt.created_at);
-  if(terminal.has(saved.run.state)){await refresh();return}
+  if(terminal.has(saved.run.state)){await refresh();if(opensDraft&&saved.chain?.done)await openChainDraft(saved.run);return}
   // Replay from the beginning once; a stream opened again after a drop continues after the last event.
   uiText(live,"textContent",()=>(''));
   // The state GET alone says that the run has ended: a replayed `state` event may be an old stop of a resumed run.
   const settle=current=>{
     setProgress(run.id,current.progress);
-    const ended=terminal.has(current.run.state);
+    const ended=terminal.has(current.run.state),chain=current.chain;
+    if(ended&&chainPending(chain))return false;
+    setChain(run.id,chain);
     if(ended)runCosts=addAttemptCosts(runCosts,run.id,current.attempts);  // stage_finished events lost with the connection
+    if(ended&&chain?.next_run_id){
+      modelOutput(false);uiText(live,"textContent",()=>'');
+      void followNext(run.id,chain.next_run_id);
+      refresh({fresh:true}).catch(error=>notice(error.message,'error'));
+      return true;
+    }
     draw(current.run);
     if(!ended)return false;
     modelOutput(false);uiText(live,"textContent",()=>(current.partial));followEpoch++;
     const stop=bookStopKeys(current.run,state.view?.scenes,state.scene?.id),detail=current.run.error?diagnostic(current.run.error):current.run.warning?diagnosticLines(current.run.warning):'';
-    notice(stop?[...stop.map(key=>t(key)),detail].filter(Boolean).join(' '):detail&&editorStopped(current.run)?detail:names[current.run.state]+(detail?': '+detail:''),current.run.warning&&current.run.state!=='failed'?'warning':runKind(current.run.state));
-    refresh({fresh:true}).catch(error=>notice(error.message,'error'));
+    const message=chainMessage(current.run,chain);
+    if(message)notice(message(),chain.done?'success':'warning');
+    else notice(stop?[...stop.map(key=>t(key)),detail].filter(Boolean).join(' '):detail&&editorStopped(current.run)?detail:names[current.run.state]+(detail?': '+detail:''),current.run.warning&&current.run.state!=='failed'?'warning':runKind(current.run.state));
+    refresh({fresh:true}).then(()=>chain?.done?openChainDraft(current.run):null).catch(error=>notice(error.message,'error'));
     return true;
   };
   const handle=async event=>{try{if(epoch!==followEpoch)return;
@@ -270,6 +310,7 @@ document.addEventListener('run-enqueued',event=>follow(event.detail).catch(error
 // A run the author started elsewhere on the page (book validation) or a stopped run the menu leads to: open, show and focus it.
 // Final(core) ruling 2: a reveal never takes the row from a different active run (it would close that run's stream).
 document.addEventListener('run-reveal',event=>{const run=event.detail;if(!run||revealBlocked(active,run))return;if(active?.id===run.id)revealRun();else follow(run,{reveal:true}).catch(error=>notice(error.message,'error'))});
+document.addEventListener('draft-chain-started',event=>follow(event.detail,{reveal:true,opensDraft:true}).catch(error=>notice(error.message,'error')));
 document.addEventListener('story-refreshed',()=>{if(active&&progressNode?.isConnected)fillProgress(progressNode,active,progressOf(active))});
 async function start(mode,stage,options={}){
   const captured={sceneId:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
@@ -334,7 +375,7 @@ async function start(mode,stage,options={}){
   await follow(run,{reveal:true,scroll:!options.primary});return active;
 }
 controls.hidden=false;
-function button(label,fn,operation=null,action=null){const wrapper=document.createElement('span');wrapper.className='run-action';const b=document.createElement('button'),hint=document.createElement('small');hint.id='run-reason-'+actions.length;b.className='secondary';uiText(b,"textContent",()=>(label));const item={button:b,hint,wrapper,operation,action,busy:false};actions.push(item);b.onclick=async()=>{const hadFocus=document.activeElement===b;item.busy=true;updateControls();if(hadFocus){wrapper.tabIndex=-1;wrapper.focus()}try{await fn()}catch(e){notice(e.message,'error')}finally{item.busy=false;updateControls();if(operation)scheduleReadiness()}};wrapper.append(b,hint);(document.querySelector('#run-actions')&&['pause','cancel','resume','repeat','accepted'].includes(action)?document.querySelector('#run-actions'):controls).append(wrapper);updateControls();return wrapper}
+function button(label,fn,operation=null,action=null){const wrapper=document.createElement('span');wrapper.className='run-action';const b=document.createElement('button'),hint=document.createElement('small');hint.id='run-reason-'+actions.length;b.className='secondary';uiText(b,"textContent",()=>(label));const item={button:b,hint,wrapper,operation,action,busy:false};actions.push(item);b.onclick=async()=>{const hadFocus=document.activeElement===b;item.busy=true;updateControls();if(hadFocus){wrapper.tabIndex=-1;wrapper.focus()}try{await fn()}catch(e){notice(e.message,'error')}finally{item.busy=false;updateControls();if(operation)scheduleReadiness()}};wrapper.append(b,hint);(document.querySelector('#run-actions')&&['pause','cancel','resume','repeat','accepted','chain'].includes(action)?document.querySelector('#run-actions'):controls).append(wrapper);updateControls();return wrapper}
 button(liveLabel(()=>(t("m_4c7f8d65f750"))),()=>start('prepare'),'prepare');
 for(const [stage,label] of labelEntries({get brief(){return t("m_27e8e3278f1a")},get draft(){return t("m_a0503ed62ae7")},get edit(){return t("m_c542d0ba7da5")},get memory(){return t("m_05c4218abe15")}})){
   if(stage==='edit')button(label,()=>start('edit_loop'),'edit_loop');
@@ -343,7 +384,7 @@ for(const [stage,label] of labelEntries({get brief(){return t("m_27e8e3278f1a")}
 button(liveLabel(()=>(t("m_3f2da413a47a"))),()=>start('scene'),'scene');button(liveLabel(()=>(t("m_9d2918521914"))),()=>start('remaining'),'remaining');
 const pauseLabel=document.createElement('label');uiHTML(pauseLabel,"<input id=\"pause-each\" type=\"checkbox\"> <span data-i18n=\"m_991c0d0700bb\">Пауза після кожного етапу</span>",{});controls.append(pauseLabel);
 button(liveLabel(()=>(t("m_03498e395a43"))),async()=>{if(active)draw(await api(`/api/runs/${active.id}/pause`,json('POST',{})))},null,'pause');
-button(liveLabel(()=>(t("m_8b4c2025378a"))),async()=>{if(active)draw(await api(`/api/runs/${active.id}/cancel`,json('POST',{})))},null,'cancel');cancelItem=actions.at(-1);
+button(liveLabel(()=>(t("m_8b4c2025378a"))),async()=>{if(!active)return;const run=await api(`/api/runs/${active.id}/cancel`,json('POST',{}));/* DRAFT-CHAIN: the server stops the run the chain is at, maybe a later one */if(run.request?.draft_chain)await follow(run);else draw(run)},null,'cancel');cancelItem=actions.at(-1);
 const resumeRun=repeat=>holdingPending(()=>resumeRunHeld(repeat));
 async function resumeRunHeld(repeat){if(!active)return;const runId=active.id;await loadPending();const reason=operationReason(state,pendingReadiness,'resume')||auditResumeReason(pendingReadiness);if(reason)throw new Error(reason);const consent=()=>factConfirmationText(pendingReadiness)??confirmationText(pendingReadiness),shown=consent(),finish=!repeat&&auditFinishable(pendingReadiness);/* nothing left to check: no call and no cost, so no consent */if(!finish&&!await confirmDialog((repeat?t("m_f126caaa8d97"):'')+shown))return;/* WORKSPACE-TRANSITION §4: the run and its consent are what the author confirmed; the buffer may move behind the dialog (a change made elsewhere), and every refusal after «Підтвердити» is said aloud */if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}await loadPending();if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}const after=operationReason(state,pendingReadiness,'resume');if(after){notice(after,'warning');return}if(consent()!==shown){notice(msg('run.preview_changed'),'warning');return}await follow(await api(`/api/runs/${runId}/resume`,json('POST',{repeat_interrupted:repeat})),{reveal:true})}
 button(liveLabel(()=>(t("m_387c0a3209b9"))),()=>holdingPending(async()=>{
@@ -363,6 +404,7 @@ button(liveLabel(()=>(t("m_387c0a3209b9"))),()=>holdingPending(async()=>{
 }),null,'accepted');
 button(liveLabel(()=>(t("m_a50d268827d2"))),()=>resumeRun(false),null,'resume');
 button(liveLabel(()=>(t("m_7a9c5a57576c"))),()=>resumeRun(true),null,'repeat');
+button(liveLabel(()=>t('draft_chain.ui.continue')),async()=>{if(active)document.dispatchEvent(new CustomEvent('draft-chain-continue',{detail:active}))},null,'chain');
 button(liveLabel(()=>(t("m_06461e7a38ad"))),()=>start('rebuild_memory'),'rebuild_memory');
 button(liveLabel(()=>(t("m_e3b0d35990c3"))),async()=>{const runs=(await api(`/api/stories/${state.storyId}/runs`)).runs;if(runs.length)await follow(runs.at(-1))},null,'latest');
 button(liveLabel(()=>(t("m_e1cb5a4ec579"))),async()=>{const runs=(await api(`/api/stories/${state.storyId}/runs`)).runs;const run=[...runs].reverse().find(r=>r.request.mode==='prepare'&&r.state==='completed');if(!run)throw new Error(t("m_f23e2e25e089"));const details=await api('/api/runs/'+run.id);const ref=details.attempts.at(-1).result_version_id;const proposal=(await api('/api/versions/'+ref)).text;const editor=document.querySelector('#editor');if(state.dirty)throw new Error(t("m_185b792f5bf8"));loadBuffer(state.scene,'blueprint',proposal);state.dirty=false;setMaterialLabel(()=>t("m_01a4fc472a1d"));document.querySelector('#save-text').disabled=true;updateControls()},null,'proposal');
