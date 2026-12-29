@@ -74,3 +74,19 @@ def test_a_step_the_author_accepts_shows_no_terms(site):
     answer = client.post(path, json={'selected_indices': [0], 'expected_revision': offer['expected_revision'],
                                      'proposal_fingerprint': offer['proposal_fingerprint']})
     assert (answer.json()['run']['state'], 'chain_executors' in answer.text) == ('completed', False)
+
+
+def test_the_history_names_the_versions_the_chain_accepted(site):
+    client, book = site
+    run = book.repo.get_run(begin(client, book).json()['id'])
+    assert client.get(f'/api/scenes/{book.scene.id}/versions').json()['auto_accepted'] == []
+    for _ in range(4):
+        run = book.step(run)
+    heads = book.repo.get_scene(book.scene.id).heads
+    assert client.get(f'/api/scenes/{book.scene.id}/versions').json()['auto_accepted'] == [heads['prose'], heads['draft']]
+
+
+def test_the_list_of_runs_shows_no_terms(site):
+    client, book = site
+    begin(client, book)
+    assert 'chain_executors' not in client.get(f'/api/stories/{book.story.id}/runs').text

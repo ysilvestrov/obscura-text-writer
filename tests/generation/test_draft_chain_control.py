@@ -8,7 +8,7 @@ from storygen.generation.audit_cost import NO_PRICE
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.generation.draft_chain import (CANNOT_CONTINUE, CONTINUE_INSTEAD, INTERRUPTED, NOT_EDITED, OTHER_REQUEST, PLAN_CHANGED,
                                              TERMS_CHANGED, chain_state, continue_chain, start)
-from storygen.generation.draft_chain_plan import CHAIN_BUSY, NOT_FOR_BIBLE, REPLACES_CHAIN, SCENE_BUSY, chain_plan, continue_plan
+from storygen.generation.draft_chain_plan import CHAIN_BUSY, IMPORT_WAITS, NOT_FOR_BIBLE, REPLACES_CHAIN, SCENE_BUSY, chain_plan, continue_plan
 from storygen.generation.literary_plan import RUNNING
 from storygen.memory.carry import CARRY_BLOCKED
 from storygen.generation.worker import RunCoordinator
@@ -18,6 +18,7 @@ from storygen.writing_mode import AUTHOR_WRITES
 from tests.generation.draft_chain_fixtures import EDITED, FINAL, NOTE, UNUSABLE, Book, notes, role
 from tests.generation.test_audit_cost import tariff
 from tests.generation.test_audit_run import drive
+from tests.generation.test_literary_context import proposal
 from tests.memory.test_editor_during_carry import stopped_book
 
 BROKEN = RuntimeError('збій')
@@ -88,6 +89,7 @@ def busy_chain(book):
 @pytest.mark.parametrize(('change', 'reason'), [
     (story_with(series_bible=True), NOT_FOR_BIBLE), (story_with(writing_mode='author'), AUTHOR_WRITES),
     (lambda book: role(book.repo, book.story.id, 'editor', provider=ProviderSettings(model=' ')), 'Роль не налаштовано: editor'),
+    (lambda book: proposal(book.repo, book.story, book.scene, 'edit', {'editor_import': {'x': 1}}), IMPORT_WAITS),
     (busy_chain, CHAIN_BUSY)])
 def test_the_preview_refuses(tmp_path, change, reason):
     book = Book(tmp_path)

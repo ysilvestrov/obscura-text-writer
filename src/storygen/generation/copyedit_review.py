@@ -66,7 +66,7 @@ def select_copyedits(repo, scene_id, attempt_id, selected_indices, expected_revi
                             attempt.run_id, dependency_snapshot=snapshot,content_format=source_ref.content_format,
                             external_origin=ExternalOrigin.model_validate(origin) if origin else None)
     from .language import language_warnings, scene_prose_language
-    result = repo.commit_copyedit_selection(attempt_id, ref, indices, expected_revision, fingerprint, language_warnings(text, scene_prose_language(repo, scene_id)), split, mode)
+    result = repo.commit_copyedit_selection(attempt_id, ref, indices, expected_revision, fingerprint, language_warnings(text, scene_prose_language(repo, scene_id)), split, mode=mode)
     if variants:
         # EDIT-SENTENCE-GROUPS-S06: the editor's version stays exactly the selected edits; the author's sentences are the
         # author's manual prose on top of it. A failure here keeps the accepted edits and hands the variants back.

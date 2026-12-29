@@ -53,9 +53,11 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const warnings=document.createElement('p');warnings.className='muted';
   const warningText=list=>(list||[]).map(diagnostic).join(' ');  // server warnings are Ukrainian catalog texts
   const proposalNote=document.createElement('p');proposalNote.className='muted';proposalNote.setAttribute('data-editor-import-note','');proposalNote.hidden=true;
+  // DRAFT-CHAIN: the last decision was made by the chain, not by the author.
+  const autoNote=document.createElement('p');autoNote.className='muted';autoNote.setAttribute('data-review-auto','');autoNote.hidden=true;uiText(autoNote,'textContent',()=>t('draft_chain.ui.auto_accepted'));
   const classify=document.createElement('button');classify.type='button';classify.className='secondary';uiText(classify,"textContent",()=>(t("m_ea091064bccc")));
   const classificationInfo=document.createElement('p');classificationInfo.className='muted';
-  panel.append(help,label,open,info,reselect,proposalNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
+  panel.append(help,label,open,info,reselect,proposalNote,autoNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
   let current=null,choices=[],busy=false,previewLoading=false,sceneId=null,latestId=null,listEpoch=0,previewEpoch=0;
   let attemptStates=new Map(),readId=null;
   let assembled=null,selectionLoading=false,selectionEpoch=0;
@@ -86,7 +88,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   // A borderless icon button: its name is the tooltip and the accessible label.
   function iconButton(key,icon,onclick){const button=document.createElement('button');button.type='button';button.className='copyedit-icon-button';uiAttr(button,'aria-label',key);uiAttr(button,'title',key);const glyph=document.createElement('span');glyph.className='icon icon-'+icon;glyph.setAttribute('aria-hidden','true');button.append(glyph);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function splitButton(key,onclick,className='copyedit-split-toggle'){const button=document.createElement('button');button.type='button';button.className='secondary '+className;uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
-  function clearSelection(){proposalNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
+  function clearSelection(){proposalNote.hidden=autoNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
   const indices=()=>choices.flatMap(c=>c.checked?c.editIndices:[]).sort((a,b)=>a-b);
   const selectionKey=()=>JSON.stringify([indices(),variantKey(variants)]);
   const unresolved=()=>choices.some(c=>c.indeterminate);
@@ -125,6 +127,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     current=data;choices=[];toggles=[];edits.replaceChildren();
     const selected=preserved||new Set(data.decisions.length?data.decisions.at(-1).selected_indices:(data.default_selected_indices??data.edits.map((_,i)=>i)));
     uiText(warnings,"textContent",()=>warningText(data.warnings));
+    autoNote.hidden=data.decisions?.at(-1)?.mode!=='auto';
     proposalNote.hidden=data.source!=='editor_import';uiText(proposalNote,"textContent",()=>(data.source==='editor_import'?t('editor_import.proposal_note'):''));
     const history=data.classification_history||[],last=history.at(-1);
     const statuses={get completed(){return t("m_71fb1279f355")},get failed(){return t("m_5d7bd00d31cf")},get running(){return t("m_e36f5ec8b962")},get cancelled(){return t("m_7b52c9f5fa73")},get interrupted(){return t("m_df6c9d11fd91")}};

@@ -554,6 +554,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 /* RUN-AUTO-RETRY: the wait for an automatic retry is not a detail: it stays on the collapsed card, on its own row under the summary. */
 #run-status > .run-auto-retry, #run-status > .run-connection { margin: 0; overflow-wrap: anywhere; }
 #run-status > .run-connection { color: var(--warning); }
+/* DRAFT-CHAIN: how the chain ended stays visible on the collapsed row. */
+#run-status > .run-chain { overflow-wrap: anywhere; }
+#run-status > .run-chain > p { margin: 0; }
+#run-status > .run-chain a { color: var(--accent-text); text-decoration: underline; }
 #run-status .run-progress { display: grid; gap: 0.25rem; margin-top: 0.25rem; }
 #run-status .run-progress > * { margin: 0; }
 #run-status .run-progress-title { font-weight: 600; color: var(--text-primary); }
@@ -794,6 +798,9 @@ body.ghost-open #notice { z-index: 70; }
 .draft-variant-menu button[aria-checked="true"]::before { content: '✓'; }
 /* R20-WORKSPACE-ICONS: menu items carry the same icon as the menu button. */
 .draft-variant-menu button { align-items: center; gap: 0.5rem; }
+.draft-variant-separator { height: 1px; margin: 0.25rem 0; background: var(--border-color); }
+.draft-variant-menu button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.draft-variant-menu [role="menuitem"] { white-space: nowrap; }
 .draft-variant-wrap > button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .outline-badge { flex: 0 0 auto; padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--accent-soft); color: var(--text-primary); font-size: 0.75rem; }
 .export-dialog { max-width: min(32rem, calc(100vw - 32px)); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem; }

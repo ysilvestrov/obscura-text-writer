@@ -128,9 +128,10 @@ def versions(scene_id: str,request: Request):
     # One SQL snapshot per request: the scene, its versions and the acceptance journal come from one view.
     view=repo.scene_view(scene_id)
     scene=repo.get_scene(scene_id,view=view)
+    from ..generation.draft_chain import auto_accepted
     from ..storage.brief_fix import pending_brief_fix
     return {'scene':scene,'versions':repo.list_versions(scene.story_id,scene_id,view=view),'acceptances':view.list_acceptances(scene.story_id),
-            'pending_brief_fix':pending_brief_fix(repo,scene_id)}
+            'pending_brief_fix':pending_brief_fix(repo,scene_id),'auto_accepted':auto_accepted(repo,scene.story_id,scene_id)}
 
 
 @router.get('/api/versions/compare')

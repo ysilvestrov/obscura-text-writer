@@ -51,16 +51,16 @@ def start_chain(scene_id: str, body: ChainStart, request: Request):
     return public_run(start(_coordinator(request), scene_id, body.request_id, body.plan_fingerprint))
 
 
-@router.get('/api/runs/{run_id}/draft-chain/preview')
-def preview_rest(run_id: str, request: Request):
+@router.get('/api/runs/{id}/draft-chain/preview')
+def preview_rest(id: str, request: Request):
     from ..generation.draft_chain_plan import continue_plan
     coordinator = _coordinator(request)
-    _refresh(request, coordinator.get_run(run_id).story_id)
-    return continue_plan(coordinator, run_id)
+    _refresh(request, coordinator.get_run(id).story_id)
+    return continue_plan(coordinator, id)
 
 
-@router.post('/api/runs/{run_id}/draft-chain/continue')
-def continue_rest(run_id: str, body: ChainContinue, request: Request):
+@router.post('/api/runs/{id}/draft-chain/continue')
+def continue_rest(id: str, body: ChainContinue, request: Request):
     from ..generation.draft_chain import continue_chain
     from .routes_runs import public_run
-    return public_run(continue_chain(_coordinator(request), run_id, body.plan_fingerprint))
+    return public_run(continue_chain(_coordinator(request), id, body.plan_fingerprint))

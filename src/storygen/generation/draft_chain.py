@@ -123,6 +123,13 @@ def chain_state(coordinator, run) -> dict | None:
     return {**state, 'stopped': {'step': _step(run), 'reason': reason, 'final': not state['can_continue']}}
 
 
+def auto_accepted(repo, story_id: str, scene_id: str) -> list[str]:
+    """The versions a chain accepted without the author, for the history of the scene."""
+    return [decision['result_version_id'] for key in ('copyedit_decisions', 'rewrite_decisions')
+            for attempt in repo.list_attempts(story_id, scene_id=scene_id, context_key=key)
+            for decision in attempt.context[key] if decision.get('mode') == 'auto']
+
+
 # --- the steps
 
 

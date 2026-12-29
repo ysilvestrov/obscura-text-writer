@@ -154,6 +154,15 @@ assert.deepEqual(groupedBody.selected_indices,[0,1]);
 await groupNodes.find(e=>e.textContent==='Застосувати вибрані правки').onclick();
 assert.deepEqual(groupedBody.selected_indices,[0,1]);assert.equal(groupedApplied,1);
 
+// DRAFT-CHAIN: a proposal the chain accepted says so; the author's own decision over it does not.
+const autoShown=async decisions=>{
+  const autoHost=new Element('div'),autoPanel=mountCopyeditReview({host:autoHost,state:groupedState,api:async(url,options)=>url.endsWith('/copyedits')?groupedApi(url,options):{...groupedPreview,decisions},json:()=>({}),notice:()=>{},onApplied:async()=>{}});
+  await autoPanel.reload();
+  return descendants(autoHost).filter(e=>e.textContent==='Прийнято автоматично'&&!e.hidden).length;
+};
+const byChain={selected_indices:[0,1],mode:'auto'},byAuthor={selected_indices:[0],mode:'manual'};
+assert.deepEqual([await autoShown([byChain]),await autoShown([byChain,byAuthor]),await autoShown([])],[1,0,0]);
+
 // Historical partial acceptance stays visible but cannot be silently expanded or republished.
 groupedPreview.decisions=[{selected_indices:[0]}];
 const historicalHost=new Element('div'),historicalPanel=mountCopyeditReview({host:historicalHost,state:groupedState,api:groupedApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{}});
