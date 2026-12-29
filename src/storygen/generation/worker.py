@@ -11,7 +11,7 @@ from ..domain import RevisionConflict, new_id
 from ..storage.locking import AppInstanceLock
 from ..providers.streaming import build_generation_gateway
 from .context import build_context, make_context, ContextOverflow
-from ..run_models import IMPACT_REMOVED, Run, RunRequest, RunEvent, merge_warnings
+from ..run_models import CHAIN_INTERNAL, IMPACT_REMOVED, Run, RunRequest, RunEvent, merge_warnings
 from .pipeline import STAGES, STAGE_ROLES
 from .run_progress import PROGRESS_EVENTS, emit_progress
 from .stages import execute_stage
@@ -57,6 +57,11 @@ def retry_failed_text(error: str | None) -> str:
     return f'{error} {RETRY_FAILED}' if error.endswith(('.','!','?')) else f'{error}. {RETRY_FAILED}'
 
 
+def _refuse_chain(request: RunRequest,request_id: str) -> None:
+    """DRAFT-CHAIN: only the chain itself writes its mark and the `chain:` ids, else a request could take a successor's place."""
+    if request.draft_chain is not None or request_id.startswith('chain:'):raise ValueError(CHAIN_INTERNAL)
+
+
 class RunCoordinator:
     def __init__(self,repo,gateway_factory=None,evaluator_factory=None,retry_wait_s: float = 15.0):
         self.repo=repo
@@ -91,10 +96,11 @@ class RunCoordinator:
     def list_events(self,id,after_seq=0):
         return self.repo.list_run_events(id,after_seq)
 
-    def enqueue(self,request: RunRequest,request_id: str,origin: str | None = None,prose_approval=None) -> Run:
+    def enqueue(self,request: RunRequest,request_id: str,origin: str | None = None,prose_approval=None,chain_executors: dict | None = None) -> Run:
         skipped_language=[]  # scenes whose automatic evaluation is skipped for their language (STORY-LANGUAGE-S06)
         if not request_id or len(request_id)>200:
             raise ValueError('Потрібен request_id до 200 символів')
+        if chain_executors is None:_refuse_chain(request,request_id)
         if request.external_origin is not None:  # CHARACTER-EXTRACT-S18: only a chat session records a chat client
             raise ValueError('external_origin записує лише сесія чату, не запуск моделі')
         from .edit_pass import resolve_edit_pass_limit
@@ -307,7 +313,7 @@ class RunCoordinator:
             if request.mode=='literary':
                 from .literary_plan import first_checkpoint
                 pinned=first_checkpoint(self.repo,request,readiness)
-            candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned)
+            candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned,chain_executors=chain_executors)
             run,created=self.repo.enqueue_run(candidate,prose_approval)
             if created:
                 self.event(run.id,'state',{'state':'queued'})
@@ -470,6 +476,13 @@ class RunCoordinator:
     def cancel(self, id: str) -> Run:
         with self.condition:
             run=self.get_run(id)
+            if run.request.draft_chain is not None:  # DRAFT-CHAIN: a page may still show an earlier run of the chain
+                from .draft_chain import chain_runs,stop_between_steps
+                run=chain_runs(self.repo,run)[-1]
+                id=run.id
+                if run.state in {'completed','failed','alternative'}:
+                    stop_between_steps(self,run)
+                    return run
             target = CANCEL_TRANSITIONS.get(run.state)
             if run.request.mode == 'memory_carry' and run.state == 'failed':
                 target = 'cancelled'  # MEMORY-CARRY: a failed carry keeps later scenes waiting until it is cancelled
@@ -518,6 +531,7 @@ class RunCoordinator:
     def cancel_request(self, request: RunRequest, request_id: str) -> Run:
         if not request_id or len(request_id)>200 or request.mode not in {'stage','edit_loop'}:
             raise ValueError('Некоректний запит скасування')
+        _refuse_chain(request,request_id)
         from .edit_pass import resolve_edit_pass_limit
         with self.condition:
             existing=self.repo.find_run_by_request_id(request_id)
@@ -530,9 +544,12 @@ class RunCoordinator:
             if created:self.event(run.id,'state',{'state':'cancelled'})
             return run
 
-    def resume(self, id: str, repeat_interrupted: bool = False) -> Run:
+    def resume(self, id: str, repeat_interrupted: bool = False, chain: bool = False) -> Run:
         with self.condition:
             run=self.get_run(id)
+            if run.request.draft_chain is not None and not chain:  # DRAFT-CHAIN: the consent must cover every step left
+                from .draft_chain import CONTINUE_INSTEAD
+                raise ValueError(CONTINUE_INSTEAD)
             if run.cancelled_before_enqueue:raise ValueError('Скасований до запуску запит не можна відновити')
             if run.request.mode=='impact':raise ValueError(IMPACT_REMOVED)
             if run.state not in TERMINAL-{'completed'}:
@@ -750,8 +767,13 @@ class RunCoordinator:
                         self._save(run)
                         self.event(run.id,'state',{'state':run.state,'error':run.error})
                 finally:
-                    with self.condition:
-                        self.active_id=None
+                    try:
+                        if queued.request.draft_chain is not None:  # DRAFT-CHAIN: before the run stops being the active one
+                            from .draft_chain import advance
+                            advance(self,queued.id)
+                    finally:
+                        with self.condition:
+                            self.active_id=None
         finally:
             self.lock.__exit__()
 

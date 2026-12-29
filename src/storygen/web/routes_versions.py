@@ -104,7 +104,9 @@ def apply_copyedit_selection(scene_id: str,attempt_id: str,body: CopyeditSelecti
     from ..generation.copyedit_review import select_copyedits
     from .bridge_marker import refuse_model_proposal
     refuse_model_proposal(request.app.state.repo,attempt_id)
-    return select_copyedits(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.split_groups,body.author_variants)
+    from .routes_runs import public_run
+    result=select_copyedits(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.split_groups,body.author_variants)
+    return {**result,'run':public_run(result['run'])} if 'run' in result else result
 
 
 @router.get('/api/scenes/{scene_id}/copyedits')

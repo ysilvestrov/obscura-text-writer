@@ -32,6 +32,11 @@ class Prepare(DomainModel):
     request_id: str
 
 
+def public_run(run) -> dict:
+    """The run without the terms the author agreed to for a chain (DRAFT-CHAIN): they are the server's own record."""
+    return run.model_dump(mode='json',exclude={'chain_executors'})
+
+
 CARRY_INTERNAL='Перенос пам’яті запускається сам після нової пам’яті сцени; його не можна поставити в чергу вручну'
 
 
@@ -165,7 +170,10 @@ def get_run(id: str,request: Request):
     try:progress=progress_module.run_progress(worker.repo,run)
     except Exception:  # progress is advisory: a broken computation never fails the run's GET
         logging.getLogger(__name__).exception('Не вдалося обчислити прогрес запуску %s',run.id);progress=None
-    return {'run':run,'attempts':public,'partial':partial,'progress':progress,'auto_retry_pending':_auto_retry_pending(worker,run)}
+    from ..generation.draft_chain import chain_state
+    chain=chain_state(worker,run)
+    return {'run':public_run(run),'attempts':public,'partial':partial,'progress':progress,'auto_retry_pending':_auto_retry_pending(worker,run),
+            **({'chain':chain} if chain is not None else {})}
 
 
 # RUN-AUTO-RETRY: the events that start or end the wait before an automatic retry.
@@ -212,14 +220,14 @@ def _after_acceptance(worker,id: str) -> dict | None:
 
 @router.post('/api/runs/{id}/pause')
 def pause(id: str,request: Request):
-    return request.app.state.coordinator.pause(id)
+    return public_run(request.app.state.coordinator.pause(id))
 
 
 @router.post('/api/runs/{id}/cancel')
 def cancel(id: str,request: Request):
     from .bridge_marker import guard_bridge_cancel
     guard_bridge_cancel(request,request.app.state.coordinator.get_run(id))
-    return request.app.state.coordinator.cancel(id)
+    return public_run(request.app.state.coordinator.cancel(id))
 
 
 @router.post('/api/runs/{id}/resume')
@@ -242,7 +250,9 @@ async def events(id: str,request: Request,after: int = 0,once: bool = False):
             for event in worker.list_events(id,cursor):
                 cursor=event.seq
                 yield f'id: {event.seq}\ndata: {event.model_dump_json()}\n\n'
-            if once or worker.get_run(id).state in TERMINAL:
+            run=worker.get_run(id)
+            # DRAFT-CHAIN: a finished step is still the active run while the next one is being queued
+            if once or run.state in TERMINAL and not (run.request.draft_chain is not None and worker.active_id==id):
                 return
             yield ': keepalive\n\n'
             await asyncio.sleep(.3)
