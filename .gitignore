@@ -99,3 +99,4 @@ _site/
 /docs/superpowers/specs/2026-12/2026-12-18-location-entries-probe/
 /store_listing/
 /workers/waitlist/.wrangler/
+/workers/rewrite/.wrangler/
