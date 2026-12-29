@@ -20,7 +20,7 @@ const complete = async page => {
   await write(page, 'Перший блок.');
   await page.keyboard.press('Control+Enter');
   await page.keyboard.press('Control+Enter');
-  await page.keyboard.type('Другий блок.');
+  await write(page, 'Другий блок.');
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('#result-screen')).toBeVisible();
 };
@@ -35,15 +35,15 @@ test('S01 the whole way: read, write, finish, copy', async ({page, context}) => 
   await page.locator('#start').click();
   await expect(page.locator('#progress')).toHaveText('Блок 1 з 3 · написано 0, пропущено 0');
   await expect(page.locator('#source-block')).toHaveText(A);
-  await expect(page.locator('#author')).toBeFocused();
+  await expect(page.locator(`#${test.info().project.metadata.opens}`)).toBeFocused();
   await expect(page.locator('#finish')).toBeDisabled();
-  await page.keyboard.type('Сонце сіло, маяк світив.');
+  await write(page, 'Сонце сіло, маяк світив.');
   await expect(page.locator('#source-box')).toBeHidden();
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('#separator-note')).toBeVisible();
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('#progress')).toHaveText('Блок 3 з 3 · написано 1, пропущено 0');
-  await page.keyboard.type('Уранці прийшов лист без підпису.');
+  await write(page, 'Уранці прийшов лист без підпису.');
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('#result-title')).toBeFocused();
   await expect(page.locator('#result')).toHaveValue('Сонце сіло, маяк світив.\n\n***\n\nУранці прийшов лист без підпису.');
@@ -177,7 +177,11 @@ test('S06 cancel deletes the rewrite and gives the original back', async ({page}
   await start(page);
   await write(page, 'Перший блок.');
   await page.locator('#cancel').click();
+  await page.locator('#confirm-no').click();
+  await expect(page.locator('#author')).toHaveValue('Перший блок.');
+  await page.locator('#cancel').click();
   await confirm(page);
+  await expect(page.locator('#start-screen')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue(TEXT);
   await expect(page.locator('#resume-box')).toBeHidden();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
@@ -187,7 +191,11 @@ test('S06 another text after an uncopied result is asked about', async ({page}) 
   await complete(page);
   await page.locator('#another').click();
   await expect(page.locator('#confirm-text')).toHaveText('Ви не скопіювали готовий текст. Видалити його?');
+  await page.locator('#confirm-no').click();
+  await expect(page.locator('#result')).toHaveValue('Перший блок.\n\n***\n\nДругий блок.');
+  await page.locator('#another').click();
   await confirm(page);
+  await expect(page.locator('#start-screen')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue('');
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });
@@ -263,10 +271,96 @@ test('S11 a held Ctrl+Enter moves one block; Esc frees Tab', async ({page}) => {
   await expect(page.locator('#progress')).toHaveText('Блок 2 з 3 · написано 1, пропущено 0');
   await page.locator('#back').click();
   await page.locator('#author').focus();
+  // Esc goes on to the buttons after the field; Tab walks them.
   await page.keyboard.press('Escape');
-  await expect(page.locator('#author')).not.toBeFocused();
+  await expect(page.locator('#peek')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.locator('#author')).toBeFocused();
+  await expect(page.locator('#skip')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#next')).toBeFocused();
+});
+
+test('S06 a held Enter never says yes', async ({page}) => {
+  await start(page);
+  await write(page, 'Перший блок.');
+  await page.locator('#cancel').focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.locator('#confirm-no')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#confirm')).toBeHidden();
+  await expect(page.locator('#author')).toHaveValue('Перший блок.');
+});
+
+test('S06 a full storage does not bring the replaced rewrite back', async ({page}) => {
+  await start(page);
+  await write(page, 'Перший блок.');
+  await page.reload();
+  await page.locator('#source').fill(B);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.locator('#start').click();
+  await confirm(page);
+  await expect(page.locator('#source-block')).toHaveText(B);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test('S07 leaving unkept writing is asked about, also after an earlier copy', async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }}));
+  const stays = () => page.evaluate(() => { const event = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(event); return event.defaultPrevented; });
+  await page.goto('/');
+  expect(await stays()).toBe(false);
+  await start(page, A);
+  await write(page, 'Моє.');
+  expect(await stays()).toBe(true);
+  await page.locator('#finish').click();
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+  await page.locator('#copy').click();
+  await expect(page.locator('#notice')).toHaveText('Скопійовано.');
+  expect(await stays()).toBe(false);
+  await page.locator('#edit').click();
+  await write(page, ' Ще.');
+  expect(await stays()).toBe(true);
+});
+
+test('S02 a peek ends wherever the key is released, and by Space on the button', async ({page}) => {
+  await start(page, A);
+  await write(page, 'Моє');
+  await page.keyboard.down('Tab');
+  await expect(page.locator('#cancel')).toBeDisabled();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.up('Tab');
+  await expect(page.locator('#source-box')).toBeHidden();
+  await page.locator('#peek').focus();
+  await page.keyboard.down('Space');
+  await expect(page.locator('#source-block')).toBeVisible();
+  await page.keyboard.up('Space');
+  await expect(page.locator('#source-box')).toBeHidden();
+  await page.locator('#finish').click();
+  await expect(page.locator('#stats')).toContainText('Проблисків: 2 (');
+});
+
+test('S11 a held Enter on the start button does not hide the first block', async ({page}) => {
+  await page.goto('/');
+  await page.locator('#source').fill(A);
+  await page.locator('#start').focus();
+  await page.keyboard.down('Enter');
+  await expect(page.locator('#write-screen')).toBeVisible();
+  await page.locator('#author').focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.locator('#source-block')).toBeVisible();
+  await expect(page.locator('#author')).toHaveValue('');
+});
+
+for (const [width, height] of [[360, 740], [360, 400], [1366, 650]]) test(`S11 a block opens at its first line, ${width}x${height}`, async ({page}) => {
+  await page.setViewportSize({width, height});
+  const top = () => page.locator('#source-box').evaluate(node => Math.round(node.getBoundingClientRect().top) >= 0);
+  await start(page, `${A} ${B}\n\n${B} ${A}`);
+  expect(await top()).toBe(true);
+  await write(page, 'Моє.');
+  await page.locator('#next').click();
+  await expect(page.locator('#source-block')).toHaveText(`${B} ${A}`);
+  expect(await top()).toBe(true);
 });
 
 test('S11 a text of separators only is refused', async ({page}) => {
