@@ -100,7 +100,7 @@ class RunRequest(DomainModel):
     # 'place_compare' (LOCATION-ENTRIES-S16): the comparison of every scene waiting for it, or of `scene_id` only.
     compare_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     # 'literary' (LITERARY-EDITOR): notes of the literary editor on scene_id, or on the book without it. The plan the author
-    # saw is required; `literary_source` — the head of the scene to read, None for the later one; `literary_reading` — how to
+    # saw is required (in a step of DRAFT-CHAIN the server's own: the author agreed to the bound of the chain); `literary_source` — the head of the scene to read, None for the later one; `literary_reading` — how to
     # read the book, None for the setting of the role; `literary_scope` 'repeats' — no model; `literary_overview` — the book
     # by one request after the scenes. Defaults are not written.
     literary_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)

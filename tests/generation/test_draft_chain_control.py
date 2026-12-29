@@ -39,6 +39,7 @@ def queued(book, scene, **fields):
 
 # --- the preview and the start
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_preview_names_the_steps_and_writes_nothing(tmp_path):
     book = Book(tmp_path)
     before = book.repo.get_scene(book.scene.id)
@@ -50,6 +51,7 @@ def test_the_preview_names_the_steps_and_writes_nothing(tmp_path):
     assert (book.repo.get_scene(book.scene.id), book.repo.list_runs(book.story.id)) == (before, [])
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_bound_counts_every_call_at_its_limits(tmp_path):
     book = Book(tmp_path)
     for name in ('writer', 'editor', 'literary'):
@@ -62,6 +64,7 @@ def test_the_bound_counts_every_call_at_its_limits(tmp_path):
     assert plan_of(book)['cost'] == {'per_call_usd': '2.0163', 'total_usd': '16.1301', 'reason': None}
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_preview_says_that_the_prose_is_replaced(tmp_path):
     book = Book(tmp_path)
     save_manual_prose(book.repo, book.scene.id, 'Стара проза.', book.repo.get_scene(book.scene.id).revision)
@@ -91,12 +94,14 @@ def busy_chain(book):
     (lambda book: role(book.repo, book.story.id, 'editor', provider=ProviderSettings(model=' ')), 'Роль не налаштовано: editor'),
     (lambda book: proposal(book.repo, book.story, book.scene, 'edit', {'editor_import': {'x': 1}}), IMPORT_WAITS),
     (busy_chain, CHAIN_BUSY)])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_preview_refuses(tmp_path, change, reason):
     book = Book(tmp_path)
     change(book)
     assert (plan_of(book)['ready'], plan_of(book)['reason']) == (False, reason)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_run_of_the_scene_refuses_a_chain(tmp_path):
     book = Book(tmp_path)
     role(book.repo, book.story.id, 'planner')
@@ -104,6 +109,7 @@ def test_a_run_of_the_scene_refuses_a_chain(tmp_path):
     assert plan_of(book)['reason'] == SCENE_BUSY
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_review_of_another_scene_refuses_a_chain(tmp_path):
     from storygen.generation.literary_plan import literary_plan
     book = Book(tmp_path)
@@ -113,6 +119,7 @@ def test_a_review_of_another_scene_refuses_a_chain(tmp_path):
     assert plan_of(book)['reason'] == RUNNING
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_scene_behind_a_stopped_memory_is_refused_before_any_call(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     for name in ('writer', 'editor', 'literary'):
@@ -121,6 +128,7 @@ def test_a_scene_behind_a_stopped_memory_is_refused_before_any_call(tmp_path):
     assert (plan['ready'], plan['reason']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title))
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_start_needs_the_plan_the_author_saw(tmp_path):
     book = Book(tmp_path)
     seen = plan_of(book)['plan_fingerprint']
@@ -130,6 +138,7 @@ def test_a_start_needs_the_plan_the_author_saw(tmp_path):
     assert book.repo.list_runs(book.story.id) == []
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_repeated_start_returns_the_same_run(tmp_path):
     book = Book(tmp_path)
     seen = plan_of(book)['plan_fingerprint']
@@ -138,6 +147,7 @@ def test_a_repeated_start_returns_the_same_run(tmp_path):
     assert len(book.repo.list_runs(book.story.id)) == 1
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_start_takes_no_id_of_another_run(tmp_path):
     book = Book(tmp_path)
     role(book.repo, book.story.id, 'planner')
@@ -152,6 +162,7 @@ def test_a_start_takes_no_id_of_another_run(tmp_path):
 
 # --- «Стоп»
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stop_during_a_step_ends_the_chain(tmp_path):
     book = Book(tmp_path)
     run = book.until('literary')
@@ -161,6 +172,7 @@ def test_a_stop_during_a_step_ends_the_chain(tmp_path):
     assert chain_state(book.worker, last)['stopped'] == {'step': 'literary', 'reason': None, 'final': True}
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stop_right_after_a_step_holds_the_next_one(tmp_path):
     book = Book(tmp_path)
     draft = drive(book.worker, book.start().id)
@@ -171,6 +183,7 @@ def test_a_stop_right_after_a_step_holds_the_next_one(tmp_path):
         continue_plan(book.worker, draft.id)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stop_from_an_earlier_run_reaches_the_current_one(tmp_path):
     book = Book(tmp_path)
     draft = book.start()
@@ -178,6 +191,7 @@ def test_a_stop_from_an_earlier_run_reaches_the_current_one(tmp_path):
     assert (book.worker.cancel(draft.id).id, book.repo.get_run(edit.id).state) == (edit.id, 'cancelled')
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_finished_chain_is_not_stopped(tmp_path):
     book = Book(tmp_path)
     rewrite = book.step(book.until('rewrite'))
@@ -188,6 +202,7 @@ def test_a_finished_chain_is_not_stopped(tmp_path):
 
 # --- «Продовжити вичитку»
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_failed_step_is_repeated_and_the_chain_ends(tmp_path):
     book = Book(tmp_path, literary=[BROKEN, notes(NOTE)])
     failed = book.step(book.until('literary'))
@@ -202,6 +217,7 @@ def test_a_failed_step_is_repeated_and_the_chain_ends(tmp_path):
     assert book.text('draft') == FINAL
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_passes_already_made_are_not_counted_again(tmp_path):
     book = Book(tmp_path, edit=[EDITED, BROKEN, EDITED])
     failed = book.step(book.until('edit'))
@@ -209,6 +225,7 @@ def test_passes_already_made_are_not_counted_again(tmp_path):
     assert steps == [('edit', 1), ('literary', 2), ('rewrite', 1)]
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stylist_cut_short_every_time_ends_the_chain(tmp_path):
     book = Book(tmp_path, edit=[BROKEN])
     role(book.repo, book.story.id, 'editor', edit_pass_limit=1)
@@ -217,6 +234,7 @@ def test_a_stylist_cut_short_every_time_ends_the_chain(tmp_path):
     assert (last.state, book.stop_of(last)) == ('completed', ('edit', NOT_EDITED, True))
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_skipped_review_gets_a_new_run(tmp_path):
     book = Book(tmp_path, literary=[UNUSABLE, UNUSABLE, notes(NOTE)])
     skipped = book.step(book.until('literary'))
@@ -228,6 +246,7 @@ def test_a_skipped_review_gets_a_new_run(tmp_path):
     assert book.text('draft') == FINAL
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_new_terms_are_agreed_to_and_go_on(tmp_path):
     book = Book(tmp_path)
     draft = drive(book.worker, book.start().id)
@@ -238,6 +257,7 @@ def test_new_terms_are_agreed_to_and_go_on(tmp_path):
     assert (edit.request.draft_chain.step, edit.chain_executors['editor']['executor'][2]) == ('edit', 'дорожча')
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_continuation_needs_the_plan_the_author_saw(tmp_path):
     book = Book(tmp_path, literary=[BROKEN])
     failed = book.step(book.until('literary'))
@@ -246,6 +266,7 @@ def test_a_continuation_needs_the_plan_the_author_saw(tmp_path):
     assert book.repo.get_run(failed.id).state == 'failed'
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_nothing_goes_on_by_itself_after_a_restart(tmp_path):
     book = Book(tmp_path)
     edit = book.until('edit')
@@ -257,6 +278,7 @@ def test_nothing_goes_on_by_itself_after_a_restart(tmp_path):
     assert book.text('draft') == FINAL
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_process_lost_between_the_steps_can_go_on(tmp_path):
     book = Book(tmp_path)
     draft = drive(book.worker, book.start().id)
@@ -264,6 +286,7 @@ def test_a_process_lost_between_the_steps_can_go_on(tmp_path):
     assert go_on(book, draft).request.draft_chain.step == 'edit'
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_new_chain_takes_the_place_of_a_stopped_one(tmp_path):
     book = Book(tmp_path, literary=[BROKEN])
     failed = book.step(book.until('literary'))

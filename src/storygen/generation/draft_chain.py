@@ -19,7 +19,9 @@ NOTES_ADDED = 'До чернетки додано коментарі чи вка
 OUTSIDE = 'Результат не застосовано, бо сцену змінено поза ланцюжком; перегляньте його звичайними кнопками'
 NOT_EDITED = 'Ліміт проходів вичерпано, а Стиліст не завершив жодного; ланцюжок зупинено'
 UNEXPECTED = 'Не вдалося перейти до наступного кроку'
+PAUSED = 'Призупинено автором'
 INTERRUPTED = 'Попередню сесію перервано між кроками'
+CLOSED = 'Obscura закрито під час кроку; продовжте вичитку'
 CANNOT_CONTINUE = 'Цю чернетку з вичиткою не можна продовжити'
 CONTINUE_INSTEAD = 'Цей запуск — крок чернетки з вичиткою; скористайтеся дією «Продовжити вичитку»'
 PLAN_CHANGED = 'Моделі, ціна або стан сцени змінилися після перегляду; перегляньте план знову'
@@ -49,6 +51,13 @@ def _last_event(repo, run):
     """The last word of the chain on this run: a stop or the end; None while it has none."""
     events = repo.list_run_events(run.id, types=(STOPPED, DONE))
     return events[-1] if events else None
+
+
+def _asked(repo, run, state: str) -> bool:
+    """The author asked this run for a `pause_requested` or `cancellation_requested` since it was last queued; the end of a step
+    may have written another state over the request."""
+    states = [event.data['state'] for event in repo.list_run_events(run.id, types=('state',))]
+    return state in states[len(states) - states[::-1].index('queued') if 'queued' in states else 0:]
 
 
 def _closed(repo, run) -> bool:
@@ -109,6 +118,11 @@ def chain_state(coordinator, run) -> dict | None:
     """The `chain` block of the run for the page."""
     if run.request.draft_chain is None:
         return None
+    with coordinator.condition:  # never in the middle of a transition
+        return _state(coordinator, coordinator.get_run(run.id))
+
+
+def _state(coordinator, run) -> dict:
     repo = coordinator.repo
     following = _successor(repo, run)
     state = {'step': CHAIN_STEPS.index(_step(run)) + 1, 'total': len(CHAIN_STEPS), 'next_run_id': following.id if following else None,
@@ -133,9 +147,9 @@ def auto_accepted(repo, story_id: str, scene_id: str) -> list[str]:
 # --- the steps
 
 
-def advance(coordinator, run_id: str, retry: bool = False) -> None:
-    """Goes from a finished run of a chain to its next step, or records why not; never raises. `retry` — the author asked for
-    a review that was skipped once more."""
+def advance(coordinator, run_id: str, by_author: bool = False) -> None:
+    """Goes from a finished run of a chain to its next step, or records why not; never raises. `by_author` —
+    «Продовжити вичитку»: an earlier pause is over, and a review that was skipped is asked for once more."""
     with coordinator.condition:
         repo = coordinator.repo
         run = coordinator.get_run(run_id)
@@ -143,7 +157,7 @@ def advance(coordinator, run_id: str, retry: bool = False) -> None:
                 or _successor(repo, run) is not None or _ended(repo, run)):
             return
         try:
-            _next(coordinator, run, retry)
+            _next(coordinator, run, by_author)
         except Stop as stop:
             _record_stop(coordinator, run, stop.reason, stop.final)
         except (ValidationError, KeyError, OSError):
@@ -160,14 +174,16 @@ def _record_stop(coordinator, run, reason: str, final: bool) -> None:
     coordinator.event(run.id, STOPPED, {'step': _step(run), 'reason': reason, 'final': final})
 
 
-def _next(coordinator, run, retry: bool) -> None:
+def _next(coordinator, run, by_author: bool) -> None:
     if run.state == 'alternative':
         raise Stop(OUTSIDE, final=True)
-    {'draft': _after_draft, 'edit': _after_edit, 'literary': _after_literary, 'rewrite': _after_rewrite}[_step(run)](coordinator, run, retry)
+    {'draft': _after_draft, 'edit': _after_edit, 'literary': _after_literary, 'rewrite': _after_rewrite}[_step(run)](coordinator, run, by_author)
 
 
-def _enqueue(coordinator, run, step: str, **fields) -> None:
+def _enqueue(coordinator, run, step: str, by_author: bool, **fields) -> None:
     repo, request = coordinator.repo, run.request
+    if not by_author and _asked(repo, run, 'pause_requested'):
+        raise Stop(PAUSED)
     if not agreed(run.chain_executors, executors_now(repo, repo.context_view(run.story_id), request.scene_id), STEP_ROLES[step]):
         raise Stop(TERMS_CHANGED)
     coordinator.enqueue(RunRequest(story_id=run.story_id, scene_id=request.scene_id, draft_chain=DraftChain(id=request.draft_chain.id, step=step), **fields),
@@ -178,7 +194,7 @@ def _draft_result(repo, run) -> str | None:
     return next((a.result_version_id for a in reversed(repo.list_attempts(run.story_id, run.id)) if a.stage == 'draft' and a.state == 'completed'), None)
 
 
-def _after_draft(coordinator, run, _retry) -> None:
+def _after_draft(coordinator, run, by_author) -> None:
     repo = coordinator.repo
     if run.state == 'needs_review':
         raise Stop(run.error or UNEXPECTED)
@@ -186,7 +202,7 @@ def _after_draft(coordinator, run, _retry) -> None:
     if version_id is None or repo.get_scene(run.request.scene_id).heads.get('draft') != version_id:
         raise Stop(TEXT_CHANGED, final=True)
     # Pinned: over an old prose of the scene the loop would read that prose.
-    _enqueue(coordinator, run, 'edit', mode='edit_loop', edit_workflow='loop', editor_source_head='draft', editor_source_version_id=version_id,
+    _enqueue(coordinator, run, 'edit', by_author, mode='edit_loop', edit_workflow='loop', editor_source_head='draft', editor_source_version_id=version_id,
              edit_pass_limit=run.chain_executors['editor']['edit_pass_limit'])
 
 
@@ -214,7 +230,51 @@ def _raw_draft(repo, edit_run) -> str:
     return raw
 
 
-def _after_edit(coordinator, run, _retry) -> None:
+def _as_edited(repo, edit_run) -> None:
+    """The scene is as the stylist left it: nothing of the author would be written over by the review."""
+    prose, heads = _edited_prose(repo, edit_run), repo.get_scene(edit_run.request.scene_id).heads
+    if heads.get('prose') != prose:
+        raise Stop(TEXT_CHANGED, final=True)
+    # A review whose process went away after its notes were written left a copy of the prose; it may be asked again.
+    if heads.get('draft') is None or repo.get_version(heads['draft']).literary_copy_of != prose:
+        _raw_draft(repo, edit_run)
+
+
+def review_refusal(repo, run) -> str | None:
+    """Why the literary editor must not read and write the scene now; asked when its step begins, not only when it is queued."""
+    try:
+        _as_edited(repo, _last_of(repo, run, 'edit'))
+    except Stop as stop:
+        return stop.reason
+    return None
+
+
+def draft_changed(repo, run) -> bool:
+    """A draft was written in the scene since the first step was queued."""
+    head = repo.get_scene(run.request.scene_id).heads.get('draft')
+    queued = [event for event in repo.list_run_events(run.id, types=('state',)) if event.data['state'] == 'queued'][-1]
+    return head is not None and repo.get_version(head).created_at > queued.created_at
+
+
+def state_after_close(coordinator, run) -> str:
+    """Closing the program stops the call as «Стоп» does, and «Стоп» is final: a run nobody cancelled keeps its place in the
+    chain — what its last call left, or `interrupted`."""
+    repo = coordinator.repo
+    if not coordinator.shutdown.is_set() or _asked(repo, run, 'cancellation_requested'):
+        return 'cancelled'
+    step = _step(run)
+    if step == 'edit' and (run.editor_loop or {}).get('proposal_attempt_id'):
+        return 'needs_review'
+    if step == 'literary' and not run.checkpoint['pending'] or step == 'draft' and run.cursor >= len(run.tasks):
+        return 'completed'
+    if step == 'rewrite':
+        attempts = repo.list_attempts(run.story_id, run.id)
+        if attempts and attempts[-1].state in {'needs_review', 'completed'}:
+            return attempts[-1].state
+    return 'interrupted'
+
+
+def _after_edit(coordinator, run, by_author) -> None:
     repo, scene_id = coordinator.repo, run.request.scene_id
     if run.state == 'needs_review':
         from .copyedit_review import copyedit_preview, select_copyedits
@@ -227,21 +287,19 @@ def _after_edit(coordinator, run, _retry) -> None:
             raise Stop(offer['reason'])
         select_copyedits(repo, scene_id, attempt_id, list(range(len(offer['edits']))), offer['expected_revision'], offer['proposal_fingerprint'], mode='auto')
         run = coordinator.get_run(run.id)
-    _review(coordinator, run, run)
+    _review(coordinator, run, run, by_author)
 
 
-def _review(coordinator, run, edit_run) -> None:
+def _review(coordinator, run, edit_run, by_author: bool) -> None:
     """Queues the literary editor after `run` over the text the stylist left."""
     from .literary_plan import literary_plan
     repo, scene_id = coordinator.repo, run.request.scene_id
-    _raw_draft(repo, edit_run)
-    if repo.get_scene(scene_id).heads.get('prose') != _edited_prose(repo, edit_run):
-        raise Stop(TEXT_CHANGED, final=True)
+    _as_edited(repo, edit_run)
     plan = literary_plan(repo, run.story_id, scene_id, 'prose')
     if plan['reason']:
         raise Stop(plan['reason'])
     # The author agreed to the bound of the chain, not to this plan: `draft_chain` in the request says so.
-    _enqueue(coordinator, run, 'literary', mode='literary', literary_source='prose', literary_plan_fingerprint=plan['plan_fingerprint'])
+    _enqueue(coordinator, run, 'literary', by_author, mode='literary', literary_source='prose', literary_plan_fingerprint=plan['plan_fingerprint'])
 
 
 def _notes_of(result: dict) -> int:
@@ -252,20 +310,21 @@ def _last_of(repo, run, step: str):
     return next(item for item in reversed(chain_runs(repo, run)) if _step(item) == step)
 
 
-def _after_literary(coordinator, run, retry) -> None:
+def _after_literary(coordinator, run, by_author) -> None:
     from ..authoring.comments import comment_fingerprint
     repo, scene_id = coordinator.repo, run.request.scene_id
     result = run.checkpoint['results'][0]
     if result['skipped']:
-        if retry:
-            return _review(coordinator, run, _last_of(repo, run, 'edit'))
+        _as_edited(repo, _last_of(repo, run, 'edit'))  # a scene the author went on with ends the chain
+        if by_author:
+            return _review(coordinator, run, _last_of(repo, run, 'edit'), by_author)
         raise Stop(result['skipped'])
     if not _notes_of(result):
         return _finish(coordinator, run, _publish_edited(repo, _last_of(repo, run, 'edit')))
     head, notes = repo.get_scene(scene_id).heads.get('draft'), repo.get_comment_set(scene_id)
     if head != result['version_id'] or notes is None or notes.source_version_id != head:
         raise Stop(TEXT_CHANGED, final=True)
-    _enqueue(coordinator, run, 'rewrite', mode='rewrite', source_version_id=head, comment_set_id=notes.id,
+    _enqueue(coordinator, run, 'rewrite', by_author, mode='rewrite', source_version_id=head, comment_set_id=notes.id,
              comment_fingerprint=comment_fingerprint(notes, repo.get_version(head)))
 
 
@@ -291,7 +350,7 @@ def _publish_edited(repo, edit_run) -> str:
     return saved['version'].id
 
 
-def _after_rewrite(coordinator, run, _retry) -> None:
+def _after_rewrite(coordinator, run, by_author) -> None:
     from .rewrite_review import apply_selection, rewrite_preview
     repo, scene_id = coordinator.repo, run.request.scene_id
     attempts = repo.list_attempts(run.story_id, run.id)
@@ -363,5 +422,5 @@ def continue_chain(coordinator, run_id: str, plan_fingerprint: str):
         repo.save_run(run)
         if move == 'resume':
             return coordinator.resume(run_id, repeat_interrupted=True, chain=True)
-        advance(coordinator, run_id, retry=move == 'retry')
+        advance(coordinator, run_id, by_author=True)
         return _successor(repo, run) or coordinator.get_run(run_id)

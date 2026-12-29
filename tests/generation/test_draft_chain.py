@@ -21,6 +21,7 @@ MARK = {'id': 'c', 'step': 'draft'}
 
 # --- the data
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_ordinary_requests_and_runs_keep_their_format():
     request = RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft')
     run = Run(id='r', story_id='s', request_id='q', request=request, tasks=[])
@@ -35,6 +36,7 @@ def test_a_step_belongs_to_its_kind_of_run(fields):
 
 @pytest.mark.parametrize('action', ['enqueue', 'cancel_request'])
 @pytest.mark.parametrize(('mark', 'request_id'), [(MARK, 'mine'), (None, 'chain:after:x')])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_only_the_chain_queues_its_steps(tmp_path, action, mark, request_id):
     book = Book(tmp_path)
     request = RunRequest(story_id=book.story.id, scene_id=book.scene.id, mode='stage', stage='draft', draft_chain=mark)
@@ -45,6 +47,7 @@ def test_only_the_chain_queues_its_steps(tmp_path, action, mark, request_id):
 
 # --- all four steps
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_draft_ends_edited_and_rewritten(tmp_path):
     book = Book(tmp_path, literary=[notes(NOTE, LOST)])
     first = book.start()
@@ -62,6 +65,7 @@ def test_the_draft_ends_edited_and_rewritten(tmp_path):
     assert check_integrity(tmp_path).ok
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_decisions_say_that_nobody_looked(tmp_path):
     book = Book(tmp_path)
     edit = book.until('edit')
@@ -74,6 +78,7 @@ def test_the_decisions_say_that_nobody_looked(tmp_path):
     assert [decision['mode'] for decision in attempt.context['rewrite_decisions']] == ['auto']
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_choice_of_the_author_is_not_marked(tmp_path):
     book = Book(tmp_path)
     rewrite = drive(book.worker, book.until('rewrite').id)
@@ -83,6 +88,7 @@ def test_a_choice_of_the_author_is_not_marked(tmp_path):
     assert 'mode' not in book.repo.get_attempt(attempt.id).context['rewrite_decisions'][-1]
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_an_old_prose_is_not_edited_instead_of_the_new_draft(tmp_path):
     book = Book(tmp_path)
     later = book.repo.create_scene(book.story.id, SceneCreate(title='Далі', beats='Студія'))
@@ -94,6 +100,7 @@ def test_an_old_prose_is_not_edited_instead_of_the_new_draft(tmp_path):
 
 # --- one row of the table after another
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_edits_of_the_passes_before_a_failed_one_are_accepted(tmp_path):
     book = Book(tmp_path, edit=[EDITED, ''])
     edit = book.until('edit')
@@ -101,6 +108,7 @@ def test_edits_of_the_passes_before_a_failed_one_are_accepted(tmp_path):
     assert (book.repo.get_run(edit.id).editor_loop['stop_reason'], literary.request.draft_chain.step, book.text('prose')) == ('pass_failed', 'literary', EDITED)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stylist_without_changes_passes_the_draft_on(tmp_path):
     book = Book(tmp_path, edit=[DRAFT])
     literary = book.step(book.until('edit'))
@@ -116,6 +124,7 @@ def test_edits_the_author_accepted_first_are_kept(tmp_path):
     assert [item['mode'] for item in book.repo.get_attempt(offer['attempt_id']).context['copyedit_decisions']] == ['manual']
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_skipped_review_stops_with_its_reason(tmp_path):
     book = Book(tmp_path, literary=[UNUSABLE])
     literary = book.step(book.until('literary'))
@@ -123,6 +132,7 @@ def test_a_skipped_review_stops_with_its_reason(tmp_path):
     assert (book.stop_of(literary), book.gateway.calls.count('literary')) == (('literary', skipped, False), 2)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_without_notes_the_draft_takes_the_edited_text(tmp_path):
     book = Book(tmp_path, literary=[notes()])
     literary = book.step(book.until('literary'))
@@ -133,6 +143,7 @@ def test_without_notes_the_draft_takes_the_edited_text(tmp_path):
     assert check_integrity(tmp_path).ok
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_without_notes_and_edits_no_version_is_added(tmp_path):
     book = Book(tmp_path, edit=[DRAFT], literary=[notes()])
     literary = book.until('literary')
@@ -142,6 +153,7 @@ def test_without_notes_and_edits_no_version_is_added(tmp_path):
     assert book.repo.get_scene(book.scene.id).heads['draft'] == before
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_rewrite_without_changes_ends_with_the_notes_left(tmp_path):
     book = Book(tmp_path, rewrite=[EDITED])
     rewrite = book.step(book.until('rewrite'))
@@ -150,6 +162,7 @@ def test_a_rewrite_without_changes_ends_with_the_notes_left(tmp_path):
 
 
 @pytest.mark.parametrize('answer', [EDITED, FINAL])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_draft_changed_during_the_rewrite_is_not_reported_as_done(tmp_path, answer):
     book = Book(tmp_path, rewrite=[answer])
     rewrite = book.until('rewrite')
@@ -159,6 +172,7 @@ def test_a_draft_changed_during_the_rewrite_is_not_reported_as_done(tmp_path, an
     assert (book.stop_of(rewrite), book.text('draft')) == (('rewrite', reason, True), 'Мій текст.')
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_failed_step_goes_no_further(tmp_path):
     book = Book(tmp_path, literary=[RuntimeError('збій')])
     literary = book.step(book.until('literary'))
@@ -169,6 +183,7 @@ def test_a_failed_step_goes_no_further(tmp_path):
 # --- the scene, the models and the prices between the steps
 
 @pytest.mark.parametrize('step', ['draft', 'edit', 'literary'])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_draft_of_the_author_is_never_written_over(tmp_path, step):
     book = Book(tmp_path, literary=[notes()])
     run = drive(book.worker, book.until(step).id)
@@ -178,6 +193,7 @@ def test_a_draft_of_the_author_is_never_written_over(tmp_path, step):
 
 
 @pytest.mark.parametrize('step', ['edit', 'literary'])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_notes_on_the_raw_draft_stop_the_chain(tmp_path, step):
     book = Book(tmp_path, literary=[notes()])
     run = drive(book.worker, book.until(step).id)
@@ -191,6 +207,7 @@ def test_notes_on_the_raw_draft_stop_the_chain(tmp_path, step):
 @pytest.mark.parametrize(('step', 'name', 'values'), [
     ('draft', 'editor', {'edit_pass_limit': 9}), ('edit', 'literary', {'max_output_tokens': 9_000}),
     ('literary', 'writer', {'provider': ProviderSettings(model='інша')})])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_changed_role_stops_before_its_step(tmp_path, step, name, values):
     book = Book(tmp_path)
     run = drive(book.worker, book.until(step).id)
@@ -205,6 +222,7 @@ def output_rate(book, output):
 
 
 @pytest.mark.parametrize(('output', 'step'), [('3', 'edit'), ('1', 'literary'), ('2', 'literary')])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_only_a_dearer_model_stops_the_chain(tmp_path, output, step):
     book = Book(tmp_path)
     role(book.repo, book.story.id, 'literary', provider=ProviderSettings(provider='openrouter', model='cloud-model'))
@@ -233,6 +251,7 @@ def test_an_unexpected_error_does_not_reach_the_queue(tmp_path, monkeypatch):
 
 # --- repeats
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_repeated_transition_queues_nothing_more(tmp_path):
     book = Book(tmp_path)
     draft = book.start()
@@ -241,6 +260,7 @@ def test_a_repeated_transition_queues_nothing_more(tmp_path):
     assert len(book.repo.list_runs(book.story.id)) == 2
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_process_lost_after_the_acceptance_goes_on_from_it(tmp_path, monkeypatch):
     book = Book(tmp_path)
     edit = drive(book.worker, book.until('edit').id)
@@ -253,6 +273,7 @@ def test_a_process_lost_after_the_acceptance_goes_on_from_it(tmp_path, monkeypat
     assert len(book.repo.get_attempt(edit.editor_loop['proposal_attempt_id']).context['copyedit_decisions']) == 1
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_process_lost_after_the_copy_makes_no_second_one(tmp_path, monkeypatch):
     book = Book(tmp_path, literary=[notes()])
     literary = drive(book.worker, book.until('literary').id)
@@ -265,6 +286,7 @@ def test_a_process_lost_after_the_copy_makes_no_second_one(tmp_path, monkeypatch
     assert book.words(literary) == [('draft_chain_done', {'version_id': copy, 'notes': 0, 'unplaced': []})]
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_worker_takes_the_whole_chain_itself(tmp_path):
     book = Book(tmp_path)
     first = book.start()

@@ -50,6 +50,13 @@ def awaits_author(repo, scene) -> bool:
         return has_live_proposal(db, scene)
 
 
+def awaits_import(repo, scene) -> bool:
+    """Only the changes of an editor from a DOCX: they wait whatever text the scene gets next."""
+    with repo.db.connection() as db:
+        return db.execute("SELECT 1 FROM stage_attempts WHERE scene_id=? AND json_extract(payload,'$.state')='needs_review' "
+                          "AND json_extract(payload,'$.context.editor_import') IS NOT NULL", (scene.id,)).fetchone() is not None
+
+
 def save_model_limits(repo, key: str, payload: str) -> None:
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')

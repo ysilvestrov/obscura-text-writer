@@ -22,6 +22,7 @@ def begin(client, book):
     return client.post(f'/api/scenes/{book.scene.id}/draft-chain', json={'request_id': 'chain', 'plan_fingerprint': plan['plan_fingerprint']})
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_chain_goes_from_its_preview_to_the_end(site):
     client, book = site
     run = book.repo.get_run(begin(client, book).json()['id'])
@@ -31,6 +32,7 @@ def test_a_chain_goes_from_its_preview_to_the_end(site):
     assert (chain['step'], chain['done']['version_id'], book.text('draft')) == (4, book.repo.get_scene(book.scene.id).heads['draft'], FINAL)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_stopped_chain_is_continued_with_its_own_preview(site):
     client, book = site
     run = begin(client, book).json()
@@ -41,12 +43,14 @@ def test_a_stopped_chain_is_continued_with_its_own_preview(site):
     assert (answer.status_code, answer.json()['state'], plan['retries_step']) == (200, 'queued', None)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_another_plan_starts_nothing(site):
     client, book = site
     answer = client.post(f'/api/scenes/{book.scene.id}/draft-chain', json={'request_id': 'chain', 'plan_fingerprint': '0' * 64})
     assert (answer.status_code, book.repo.list_runs(book.story.id)) == (409, [])
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_agreed_terms_stay_on_the_server(site):
     client, book = site
     started = begin(client, book)
@@ -58,6 +62,7 @@ def test_the_agreed_terms_stay_on_the_server(site):
 
 @pytest.mark.parametrize(('method', 'path'), [('get', 'scenes/{scene}/draft-chain/preview'), ('post', 'scenes/{scene}/draft-chain'),
                                               ('get', 'runs/x/draft-chain/preview'), ('post', 'runs/x/draft-chain/continue')])
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_chat_does_not_run_a_chain(site, method, path):
     client, book = site
     fields = {"get": {}, "post": {"json": {"plan_fingerprint": "0" * 64, **({"request_id": "a"} if path.startswith("scenes") else {})}}}
@@ -65,6 +70,7 @@ def test_the_chat_does_not_run_a_chain(site, method, path):
     assert answer.status_code == 403
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_a_step_the_author_accepts_shows_no_terms(site):
     client, book = site
     draft = book.repo.get_run(begin(client, book).json()['id'])
@@ -76,6 +82,7 @@ def test_a_step_the_author_accepts_shows_no_terms(site):
     assert (answer.json()['run']['state'], 'chain_executors' in answer.text) == ('completed', False)
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_history_names_the_versions_the_chain_accepted(site):
     client, book = site
     run = book.repo.get_run(begin(client, book).json()['id'])
@@ -86,6 +93,7 @@ def test_the_history_names_the_versions_the_chain_accepted(site):
     assert client.get(f'/api/scenes/{book.scene.id}/versions').json()['auto_accepted'] == [heads['prose'], heads['draft']]
 
 
+@pytest.mark.req('DRAFT-CHAIN')
 def test_the_list_of_runs_shows_no_terms(site):
     client, book = site
     begin(client, book)

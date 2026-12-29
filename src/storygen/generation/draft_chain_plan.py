@@ -15,6 +15,8 @@ NOT_FOR_BIBLE = 'У книзі світу чернетка з вичиткою �
 IMPORT_WAITS = 'Спершу перегляньте правки редактора з DOCX у цій сцені'
 REPLACES_CHAIN = 'У цій сцені є незакінчена вичитка. Після нового запуску продовжити її не можна буде.'
 
+REPLACES_DRAFT = 'Чернетку сцени змінено після початку; крок 1 напише замість неї нову.'
+
 
 def chain_roles(repo, view, scene_id: str) -> dict:
     """The settings each role of the chain runs this scene with; None for a role that is not set."""
@@ -66,7 +68,7 @@ def _refusal(coordinator, view, scene, roles, steps) -> str | None:
     """The first reason the steps cannot run, but for the readiness of the first one."""
     from ..characters.extract_plan import NO_BUDGET_LIMIT
     from ..providers.policy import ModelPolicyBlocked, request_rating
-    from ..storage.literary_store import awaits_author
+    from ..storage.literary_store import awaits_import
     from ..writing_mode import AUTHOR_WRITES
     from .draft_chain import story_chain_active
     from .literary_plan import RUNNING
@@ -77,7 +79,7 @@ def _refusal(coordinator, view, scene, roles, steps) -> str | None:
         return NOT_FOR_BIBLE
     if story.writing_mode == 'author':
         return AUTHOR_WRITES
-    if awaits_author(repo, scene):
+    if awaits_import(repo, scene):
         return IMPORT_WAITS
     runs = [run for run in coordinator.list_runs(story.id) if run.state in ACTIVE]
     if story_chain_active(coordinator, story.id):
@@ -141,7 +143,7 @@ def chain_plan(coordinator, scene_id: str) -> dict:
 
 def continue_plan(coordinator, run_id: str) -> dict:
     """The preview of the steps left; `retries_step` — the step that failed or was skipped is paid for once more."""
-    from .draft_chain import CANNOT_CONTINUE, can_continue, next_move
+    from .draft_chain import CANNOT_CONTINUE, can_continue, draft_changed, next_move, review_refusal
     from .readiness import pending_preview
     repo = coordinator.repo
     run = coordinator.get_run(run_id)
@@ -156,5 +158,14 @@ def continue_plan(coordinator, run_id: str) -> dict:
     if pending is not None:
         calls[steps[0]] = pending['calls']
     retries = move == 'retry' or pending is not None and run.state != 'paused' and pending['calls'] > 0
-    return _plan(coordinator, view, scene, calls, lambda: pending['reason'] if pending is not None else None, [],
+    warnings = [REPLACES_DRAFT] if steps[:1] == ['draft'] and draft_changed(repo, run) else []
+
+    def first_reason():
+        if move == 'retry' or steps[:1] == ['literary'] and move == 'resume' and run.checkpoint['pending']:
+            refusal = review_refusal(repo, run)
+            if refusal is not None:
+                return refusal
+        return pending['reason'] if pending is not None else None
+
+    return _plan(coordinator, view, scene, calls, first_reason, warnings,
                  {'run_id': run.id, 'retries_step': steps[0] if retries else None})

@@ -20,6 +20,22 @@ Comments and the general instruction belong to the text they were written for. W
 
 Notes saved without text changes do not make later scenes outdated. Limits: up to 100 comments, 8,000 characters per instruction and 50,000 in total.
 
+## Draft with a polish
+
+**Draft with a polish…** is the last action in the menu next to the main button at the **Brief** stage, beside the choice of **Draft** or **Outline**. It takes four steps without you, so the first text you proofread is already edited:
+
+1. The Scribe writes the draft.
+2. The Copyeditor edits it, and every edit is accepted into the prose.
+3. The Literary editor leaves notes.
+4. The Scribe rewrites the text by them, and every change is accepted into the draft.
+
+The dialog shows the model of each step, the greatest number of calls and the upper bound of the cost; the real cost is usually much lower. Press **Start**. The finished text is on the **Draft** tab, also when there were no notes, and the **Prose** tab has the version after the Copyeditor. What was accepted without you is marked **Accepted automatically**; you can change the choice in the last rewrite until you edit the draft.
+
+- **Cancel** ends the polish for good; run the remaining steps with their own buttons.
+- After a pause, a failure or a restart of Obscura press **Continue the polish**: the dialog shows the bound of the steps left.
+- If you changed the text of the scene or added comments to the draft meanwhile, the polish stops and your text stays.
+- A story runs one such polish at a time. It is not available in the **I write the prose** mode.
+
 ## Copyeditor modes and prompts
 
 In the settings of the **Copyeditor** role you can choose a mode:

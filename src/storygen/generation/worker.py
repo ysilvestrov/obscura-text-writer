@@ -480,7 +480,7 @@ class RunCoordinator:
                 from .draft_chain import chain_runs,stop_between_steps
                 run=chain_runs(self.repo,run)[-1]
                 id=run.id
-                if run.state in {'completed','failed','alternative'}:
+                if run.state in {'completed','failed'}:
                     stop_between_steps(self,run)
                     return run
             target = CANCEL_TRANSITIONS.get(run.state)
@@ -673,6 +673,9 @@ class RunCoordinator:
         from .readiness import after_acceptance_preview
         with self.condition:
             run=self.get_run(id)
+            if run.request.draft_chain is not None:
+                from .draft_chain import CONTINUE_INSTEAD
+                raise ValueError(CONTINUE_INSTEAD)
             if run.state not in {'alternative','needs_review'} or run.cursor!=expected_cursor:
                 raise RevisionConflict('Стан або етап запуску змінено')
             result=after_acceptance_preview(self.repo,run)
@@ -770,12 +773,26 @@ class RunCoordinator:
                     try:
                         if queued.request.draft_chain is not None:  # DRAFT-CHAIN: before the run stops being the active one
                             from .draft_chain import advance
+                            self._keep_closed_step(queued.id)
                             advance(self,queued.id)
                     finally:
                         with self.condition:
                             self.active_id=None
         finally:
             self.lock.__exit__()
+
+    def _keep_closed_step(self,id):
+        """DRAFT-CHAIN: a step stopped by closing the program can go on after the next start."""
+        from .draft_chain import CLOSED,state_after_close
+        with self.condition:
+            run=self.get_run(id)
+            if run.state not in {'cancelled','interrupted'}:return
+            state=state_after_close(self,run) if run.state=='cancelled' else run.state
+            if state=='cancelled':return
+            run.state=state
+            run.error=CLOSED if state=='interrupted' else None
+            self._save(run)
+            self.event(id,'state',{'state':run.state,'error':run.error})
 
     def _failure_message(self,run,exc):
         from ..providers.policy import ModelPolicyBlocked
@@ -878,11 +895,19 @@ class RunCoordinator:
                     self._save(run)
                     self.event(id,'state',{'state':run.state})
                     return
-                if run.state=='pause_requested':
+                # DRAFT-CHAIN: a finished step has nothing to pause; the chain stops before the next one.
+                if run.state=='pause_requested' and (run.request.draft_chain is None or run.cursor<len(run.tasks)):
                     run.state='paused'
                     self._save(run)
                     self.event(id,'state',{'state':run.state})
                     return
+                if run.request.draft_chain is not None and run.cursor<len(run.tasks) and run.tasks[run.cursor]['stage']=='draft':
+                    from .draft_chain import TEXT_CHANGED,draft_changed
+                    if draft_changed(self.repo,run):
+                        run.state,run.error='failed',TEXT_CHANGED
+                        self._save(run)
+                        self.event(id,'state',{'state':run.state,'error':run.error})
+                        return
                 if run.cursor>=len(run.tasks):
                     run.state='completed'
                     self._save(run)
