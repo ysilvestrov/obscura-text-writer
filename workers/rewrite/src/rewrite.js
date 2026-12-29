@@ -94,7 +94,7 @@ function openBlock(){
   if($('progress').getBoundingClientRect().top<0||box.getBoundingClientRect().bottom>window.innerHeight)$('progress').scrollIntoView({block:'start'});
 }
 
-function step(change){if(change){if($('notice').textContent===t('paste_blocked'))notice('');persist();openBlock();}}
+function step(change){if(change){copied=false;if($('notice').textContent===t('paste_blocked'))notice('');persist();openBlock();}}
 $('back').onclick=()=>step(model.go(session,-1));
 $('next').onclick=()=>step(model.go(session,1));
 $('skip').onclick=()=>step(model.unskip(session)||model.skip(session));

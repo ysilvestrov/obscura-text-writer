@@ -322,6 +322,20 @@ test('S07 leaving unkept writing is asked about, also after an earlier copy', as
   expect(await stays()).toBe(true);
 });
 
+test('S07 a removed separator after a copy is unkept work too', async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }}));
+  const stays = () => page.evaluate(() => { const event = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(event); return event.defaultPrevented; });
+  await complete(page);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+  await page.locator('#copy').click();
+  await expect(page.locator('#notice')).toHaveText('Скопійовано.');
+  await page.locator('#edit').click();
+  await page.locator('#back').click();
+  await page.locator('#separator-toggle').click();
+  await expect(page.locator('#removed-note')).toBeVisible();
+  expect(await stays()).toBe(true);
+});
+
 test('S02 a peek ends wherever the key is released, and by Space on the button', async ({page}) => {
   await start(page, A);
   await write(page, 'Моє');

@@ -5,5 +5,7 @@
  {"name": "one_of_three", "author": "раз два три чотири інше слово", "draft": "раз два три чотири п'ять", "overlap": 0.3333},
  {"name": "apostrophes_and_case", "author": "П’ять Кішок пішли додому", "draft": "пʼять кішок пішли додому", "overlap": 1},
  {"name": "nothing_shared", "author": "one two three four five", "draft": "six seven eight nine ten", "overlap": 0},
- {"name": "digits_and_underscore", "author": "x² ⅷ 3½ foo_bar", "draft": "X² Ⅷ 3½ FOO_BAR", "overlap": 1}
+ {"name": "digits_and_underscore", "author": "x² ⅷ 3½ foo_bar", "draft": "X² Ⅷ 3½ FOO_BAR", "overlap": 1},
+ {"name": "half_rounds_to_even_down", "author": "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34", "draft": "w0 w1 w2 w3", "overlap": 0.0312},
+ {"name": "half_rounds_to_even_up", "author": "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34", "draft": "w0 w1 w2 w3 w4 w5", "overlap": 0.0938}
 ]

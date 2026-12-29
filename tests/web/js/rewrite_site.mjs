@@ -57,6 +57,12 @@ assert.equal(resultText(split),'а\n---\nб');
 split.index=1;session.removeSeparator(split);
 assert.equal(resultText(split),'а\nб');
 
+// A short line before a heading or a separator joins the part before it with its own line break.
+for(const border of ['## Далі','---']){
+  const tail=createRewrite(`${'а'.repeat(200)}\nкоротко\n${border}\n${'б'.repeat(200)}`);
+  assert.equal(tail.blocks[0].source,`${'а'.repeat(200)}\nкоротко`);
+}
+
 assert.deepEqual(prepare(' \n\n '),{text:'',pieces:[],joins:[]});
 assert.equal(createRewrite('***\n\n---').blocks.some(block=>block.kind==='text'),false);
 

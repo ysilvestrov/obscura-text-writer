@@ -20,18 +20,23 @@ function sentences(line){
 // The parts of one long paragraph: [text, the join before it], each at least GHOST_MIN_BLOCK_CHARS where possible.
 function cut(paragraph){
   const parts=[];let open=null;
+  // At a border (a separator, a heading, the end) a short remainder joins the part before it, as ghostBlocks would do,
+  // but with the join of its own.
+  const close=()=>{
+    const last=parts.at(-1),previous=parts.at(-2);
+    if(open&&previous&&!previous.separator&&!isHeading(last.text)&&size(last.text)<GHOST_MIN_BLOCK_CHARS){previous.text+=last.join+last.text;parts.pop();}
+    open=null;
+  };
   for(const line of paragraph.split('\n').map(item=>item.trim()).filter(Boolean)){
     sentences(line).forEach((text,i)=>{
       const join=i?' ':'\n';
-      if(SEPARATORS.has(text)){parts.push({text,join,separator:true});open=null;}
-      else if(open&&!isHeading(text)&&size(open.text)<GHOST_MIN_BLOCK_CHARS)open.text+=join+text;
+      if(SEPARATORS.has(text)){close();parts.push({text,join,separator:true});return;}
+      if(isHeading(text))close();
+      if(open&&size(open.text)<GHOST_MIN_BLOCK_CHARS)open.text+=join+text;
       else parts.push(open={text,join,separator:false});
     });
   }
-  const last=parts.at(-1),previous=parts.at(-2);
-  if(previous&&!last.separator&&!previous.separator&&!isHeading(last.text)&&size(last.text)<GHOST_MIN_BLOCK_CHARS){
-    previous.text+=last.join+last.text;parts.pop();
-  }
+  close();
   return parts;
 }
 
