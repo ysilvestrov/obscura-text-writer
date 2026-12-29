@@ -174,6 +174,10 @@ Storygen автоматизує створення українського оп
 
 - [WAITLIST-001 — Список очікування платної версії](docs/spec-sections/WAITLIST-001.md)
 
+## REWRITE-SITE. Сторінка Ghost Rewrite
+
+- [REWRITE-SITE — Сторінка Ghost Rewrite](docs/spec-sections/REWRITE-SITE.md)
+
 ## MCP-BRIDGE. Локальний MCP-клієнт (R-32)
 
 - [MCP-BRIDGE — Локальний MCP-клієнт до сервера Obscura](docs/spec-sections/MCP-BRIDGE.md)

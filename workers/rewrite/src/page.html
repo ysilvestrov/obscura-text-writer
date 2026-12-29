@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="{{lang}}" data-alt="{{alt}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Rewrite — {{tagline}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<link rel="alternate" hreflang="uk" href="https://rewrite.obscurawriter.com/">
+<link rel="alternate" hreflang="en" href="https://rewrite.obscurawriter.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://rewrite.obscurawriter.com/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ghost Rewrite">
+<meta property="og:title" content="Ghost Rewrite — {{tagline}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:locale" content="{{locale}}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/rewrite.css">
+<script src="/site.js"></script>
+<script type="module" src="/rewrite.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" href="{{self}}">Ghost Rewrite</a>
+<nav aria-label="{{lang_label}}"><a href="{{alt}}" data-lang="{{alt_lang}}" lang="{{alt_lang}}" hreflang="{{alt_lang}}">{{alt_name}}</a></nav>
+</header>
+<main>
+<noscript><p class="note">{{noscript}}</p></noscript>
+<section id="start-screen">
+<h1>{{tagline}}</h1>
+<p>{{intro}}</p>
+<ol><li>{{step_1}}</li><li>{{step_2}}</li><li>{{step_3}}</li></ol>
+<div id="resume-box" class="note" hidden><p>{{resume_note}}</p><button type="button" id="resume">{{resume}}</button></div>
+<label for="source">{{source_label}}</label>
+<textarea id="source" rows="12" autocomplete="off" placeholder="{{source_placeholder}}"></textarea>
+<div class="actions"><button type="button" id="start" class="primary" disabled>{{start}}</button><span class="muted">{{local_note}}</span></div>
+</section>
+<section id="write-screen" tabindex="-1" aria-labelledby="write-title" hidden>
+<h1 id="write-title">{{write_title}}</h1>
+<p id="progress" aria-live="polite"></p>
+<p class="muted">{{write_hint}}</p>
+<div id="source-box"><h2>{{source_block}}</h2><div id="source-block"></div></div>
+<p id="separator-note" class="note" hidden>{{separator}}</p>
+<p id="removed-note" class="note" hidden>{{separator_removed}}</p>
+<p id="skipped-note" class="note" hidden>{{skipped_note}}</p>
+<div id="author-box"><label for="author">{{your_text}}</label>
+<textarea id="author" rows="8" autocomplete="off" placeholder="{{write_placeholder}}"></textarea></div>
+<div class="actions">
+<button type="button" id="back">{{back}}</button>
+<button type="button" id="peek" aria-pressed="false">{{peek}}</button>
+<button type="button" id="skip">{{skip}}</button>
+<button type="button" id="separator-toggle" hidden>{{remove_separator}}</button>
+<button type="button" id="next">{{next}}</button>
+</div>
+<div class="actions"><button type="button" id="finish" class="primary">{{finish}}</button><button type="button" id="cancel">{{cancel}}</button></div>
+</section>
+<section id="result-screen" hidden>
+<h1 id="result-title" tabindex="-1">{{result_title}}</h1>
+<label for="result">{{result_label}}</label>
+<textarea id="result" rows="14" readonly></textarea>
+<div class="actions"><button type="button" id="copy" class="primary">{{copy}}</button><button type="button" id="edit">{{edit}}</button><button type="button" id="another">{{another}}</button></div>
+<p id="stats" class="muted"></p>
+</section>
+<p id="notice" role="status"></p>
+</main>
+<footer>
+<p><a href="{{home}}">{{powered}}</a> {{powered_note}}</p>
+<details><summary>{{privacy}}</summary><p>{{privacy_text}} <a href="mailto:privacy@obscurawriter.com">privacy@obscurawriter.com</a></p></details>
+</footer>
+<dialog id="confirm" aria-labelledby="confirm-text"><p id="confirm-text"></p><div class="actions"><button type="button" id="confirm-yes" class="primary"></button><button type="button" id="confirm-no">{{dialog_no}}</button></div></dialog>
+</body>
+</html>

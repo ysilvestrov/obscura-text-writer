@@ -1,0 +1,15 @@
+# REWRITE-SITE: rewrite.obscurawriter.com, static files only (Cloudflare Workers Free: asset requests cost nothing).
+# `npx wrangler deploy` in this folder builds dist/ and publishes it; docs/rewrite-site.md has the steps.
+name = "obscura-rewrite"
+compatibility_date = "2026-11-01"
+
+[build]
+command = "python ../../scripts/build_rewrite.py"
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"
+
+[[routes]]
+pattern = "rewrite.obscurawriter.com"
+custom_domain = true

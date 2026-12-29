@@ -1,0 +1,9 @@
+[
+ {"name": "short_author", "author": "лише три слова", "draft": "лише три слова й ще трохи", "overlap": null},
+ {"name": "short_draft", "author": "тут рівно чотири слова", "draft": "два слова", "overlap": 0},
+ {"name": "verbatim", "author": "Над морем повільно сідало сонце.", "draft": "Над морем повільно сідало сонце.", "overlap": 1},
+ {"name": "one_of_three", "author": "раз два три чотири інше слово", "draft": "раз два три чотири п'ять", "overlap": 0.3333},
+ {"name": "apostrophes_and_case", "author": "П’ять Кішок пішли додому", "draft": "пʼять кішок пішли додому", "overlap": 1},
+ {"name": "nothing_shared", "author": "one two three four five", "draft": "six seven eight nine ten", "overlap": 0},
+ {"name": "digits_and_underscore", "author": "x² ⅷ 3½ foo_bar", "draft": "X² Ⅷ 3½ FOO_BAR", "overlap": 1}
+]

@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "REWRITE-SITE-S01",
+      "requirement": "REWRITE-SITE",
+      "scope": "Повний прохід.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S02",
+      "requirement": "REWRITE-SITE",
+      "scope": "Проблиск.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S03",
+      "requirement": "REWRITE-SITE",
+      "scope": "Вставка й копіювання.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S04",
+      "requirement": "REWRITE-SITE",
+      "scope": "Пропуск і розділювач.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S05",
+      "requirement": "REWRITE-SITE",
+      "scope": "Перезавантаження.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_page_logic"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S06",
+      "requirement": "REWRITE-SITE",
+      "scope": "Заміна й скасування.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S07",
+      "requirement": "REWRITE-SITE",
+      "scope": "Сховище недоступне чи повне.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_page_logic"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S08",
+      "requirement": "REWRITE-SITE",
+      "scope": "Буфер обміну недоступний.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S09",
+      "requirement": "REWRITE-SITE",
+      "scope": "Текст не залишає браузера.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_page_policy"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S10",
+      "requirement": "REWRITE-SITE",
+      "scope": "Дві мови.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_language_pages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S11",
+      "requirement": "REWRITE-SITE",
+      "scope": "Краї.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#rewrite-site",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/rewrite/rewrite.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REWRITE-SITE-S12",
+      "requirement": "REWRITE-SITE",
+      "scope": "Поділ і склеювання.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_page_logic"
+      ]
+    },
+    {
+      "id": "REWRITE-SITE-S13",
+      "requirement": "REWRITE-SITE",
+      "scope": "Дослівний збіг.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_page_logic",
+        "tests/authoring/test_ghost.py::test_overlap_shared_vectors"
+      ]
+    },
+    {
+      "id": "REWRITE-SITE-S14",
+      "requirement": "REWRITE-SITE",
+      "scope": "Збірка й публікація.",
+      "tests": [
+        "tests/test_rewrite_site.py::test_build_contents",
+        "tests/test_rewrite_site.py::test_build_is_repeatable",
+        "tests/test_rewrite_site.py::test_language_keys_must_match",
+        "tests/test_rewrite_site.py::test_unknown_template_key",
+        "tests/test_rewrite_site.py::test_stray_file_stops_the_build",
+        "tests/test_rewrite_site.py::test_worker_config",
+        "tests/test_rewrite_site.py::test_no_detector_promise"
+      ]
+    }
+  ]
+}
