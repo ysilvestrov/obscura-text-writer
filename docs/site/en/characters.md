@@ -63,6 +63,16 @@ If a character goes by several names, list the other names in a card entry with 
 - If two cards share a card name, or two cards share an other name, the page and the import result show a warning, and a plan using that name asks you to clarify the cast.
 - The interface calls the character by the card name. A name change makes stale the drafts whose requests it changed.
 
+## Voice, sample lines and clothing
+
+The Scribe should show a character, not retell the card, so describe traits concretely: not "speaks confidently" but "short sentences, never apologises". The card template has separate lines for this:
+
+- `Voice and habits:` — what sentences they use, favourite words, what they would never say, typical gestures.
+- `Sample lines:` — two or three short lines in quotation marks, on one line. They are a model of the voice: the standard prompt asks for new lines in that spirit instead of inserting yours. Put a line that must be said word for word in the scene plan.
+- `Usual clothing:` — the lasting style. Put what the character wears in a particular scene in its plan.
+
+Existing cards need no changes. A custom role prompt does not contain this rule. Briefs saved earlier may already repeat the wording of the card: generate them again.
+
 ## Protagonist and acquaintances
 
 To keep the model from naming people the protagonist has not met yet, the brief, draft and rewrite contexts get a short "Protagonist acquaintances" block.

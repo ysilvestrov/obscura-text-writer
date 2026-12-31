@@ -96,3 +96,27 @@ def test_locations_template_imports_without_warnings(tmp_path,name,language,path
             (paths[0],['walls','smell_sound']),(paths[1],['layout','floor','furniture','appliances','windows'])]
         page=client.get('/stories/'+story.id).text
         assert f'href="/static/templates/{name}" download="obscura-locations.md"' in page
+
+
+@pytest.mark.req('CARD-PHRASING')
+@pytest.mark.parametrize('name,labels',[
+    ('characters.md',['Звичний одяг','Голос і звички','Зразки реплік']),
+    ('characters-en.md',['Usual clothing','Voice and habits','Sample lines'])])
+def test_voice_samples_and_clothing_are_separate_fields_of_a_card(tmp_path,name,labels):
+    from storygen.characters.layers import effective_card,split_fields
+    from storygen.characters.models import CharacterEntry
+    from storygen.storage.repository import Repository
+    raw=files('storygen.web').joinpath('static','templates',name).read_bytes()
+    repo=Repository(tmp_path)
+    story=repo.create_story(StoryCreate(title='Поля шаблону'))
+    import_sources(repo,story.id,[SourceFile(name=name,kind='source_characters',raw=raw)])
+    cards=load_characters(repo.read_text(repo.get_story(story.id).characters_version_id))
+    found=[[block.label for block in split_fields(card.entries[0].text) if block.label in labels] for card in cards]
+    assert found==[labels,labels]
+    layer={'story_id':'one','number':1,'revealed':None,'later':False,'world':False}
+    old=cards[0].entries[0].model_dump()|{'id':'old','inherited':layer}
+    new=old|{'id':'new','inherited':None,'text':labels[2]+': «Ні.»'}
+    card=cards[0].model_copy(update={'entries':[CharacterEntry.model_validate(old),CharacterEntry.model_validate(new)]})
+    kept=[block.label for entry in effective_card(card,{},None).entries for block in split_fields(entry.text) if block.label in labels]
+    assert kept==labels
+    assert [entry.text.count(labels[2]+':') for entry in effective_card(card,{},None).entries]==[0,1]
