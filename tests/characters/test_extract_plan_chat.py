@@ -11,7 +11,7 @@ from storygen.run_models import RANGE_TRASHED
 from storygen.storage.repository import Repository
 
 WORDS = ' '.join(['слово'] * 600) + '.'
-NO_COST = {'per_call_usd': None, 'total_usd': None, 'reason': None}
+NO_COST = {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
 
 
 def book(tmp_path, texts, role=None):

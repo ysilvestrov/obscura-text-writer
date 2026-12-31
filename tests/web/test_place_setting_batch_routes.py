@@ -39,7 +39,7 @@ def test_place_setting_preview_route(tmp_path):
     assert response.status_code == 200
     body = response.json()
     assert (body['ready'], body['reason'], body['scene_ids'], body['calls']) == (True, None, [morning.id, forest.id], 4)
-    assert body['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
+    assert body['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': None}
     assert body['plan_fingerprint'] == setting_plan.setting_plan(repo, story.id)['plan_fingerprint']
     assert repo.get_story(story.id).revision == revision  # read-only
 

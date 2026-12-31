@@ -138,7 +138,8 @@ def _role(repo, view, scene, link: str):
 
 
 def plan_digest(view, scene, verdict, material: ProseMaterial | None, plan: dict) -> str:
-    value = [verdict.id, verdict.fingerprint, scene.revision, scene.heads, plan['model'], plan['cost'], plan['calls'],
+    from .audit_cost import agreed_cost
+    value = [verdict.id, verdict.fingerprint, scene.revision, scene.heads, plan['model'], agreed_cost(plan['cost']), plan['calls'],
              material.latest.revision if material and material.latest else 0]
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
 
@@ -180,7 +181,7 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
         stage = _brief_readiness(repo, view, scene, verdict)
         result.update(cost=stage.get('cost', result['cost']), calls=stage.get('calls', 0), warnings=stage.get('warnings', []), reason=stage['reason'])
     else:
-        result.update(cost=plan_bound(repo, [role_calls(settings, 1)]), calls=1, reason=_prose_refusal(repo, view, scene))
+        result.update(cost=plan_bound(repo, [role_calls(settings, 1, stage='rewrite')]), calls=1, reason=_prose_refusal(repo, view, scene))
     if result['reason'] is None and fix_runs(repo, view.story.id, verdict.id):
         result['reason'] = FIX_RUNNING
     if result['reason'] is None and settings.provider.provider in CLOUD and \

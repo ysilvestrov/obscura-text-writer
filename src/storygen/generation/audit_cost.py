@@ -7,6 +7,8 @@ from ..providers.cloud import CLOUD_PROVIDERS
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 
+from .typical_cost import typical_usd
+
 CLOUD = CLOUD_PROVIDERS
 STALE_PRICE = 'Ціна моделі застаріла; оновіть ціни в налаштуваннях'
 NO_PRICE = 'Ціни моделі немає; оновіть ціни в налаштуваннях'
@@ -16,7 +18,13 @@ CHARS_TO_TOKENS = 4
 
 
 def empty() -> dict:
-    return {'per_call_usd': None, 'total_usd': None, 'reason': None}
+    return {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
+
+
+def agreed_cost(cost: dict) -> dict:
+    """The part of `cost` a plan fingerprint holds. The typical sum moves with every settled call of the same model, in any
+    book, so it is no part of the plan the author agreed to (TYPICAL-COST)."""
+    return {key: value for key, value in cost.items() if key != 'typical_usd'}
 
 
 def usd(nanos: int) -> str:
@@ -54,8 +62,9 @@ def _per_call_nanos(repo, settings) -> tuple[int | None, str | None]:
         return None, NO_PRICE
 
 
-def upper_bound(repo, settings, calls: int) -> dict:
-    """`tariff.bound(max_input_chars*4+256, max_output_tokens) × calls` for a cloud auditor; no USD for a local one."""
+def upper_bound(repo, settings, calls: int, expected: dict[str, int] | None = None) -> dict:
+    """`tariff.bound(max_input_chars*4+256, max_output_tokens) × calls` for a cloud auditor; no USD for a local one.
+    `expected` — the calls to expect of each stage, for the typical sum; without it there is none."""
     result = empty()
     if settings is None or settings.provider.provider not in CLOUD:
         return result
@@ -69,6 +78,8 @@ def upper_bound(repo, settings, calls: int) -> dict:
         result['reason'] = reason
         return result
     result['total_usd'] = usd(per_call * calls)
+    result['typical_usd'] = typical_usd(repo, [role_calls(settings, count, stage=stage) for stage, count in (expected or {}).items()],
+                                        result['total_usd'])
     return result
 
 
@@ -81,20 +92,24 @@ class PlannedCall:
     max_input_chars: int
     output_tokens: int
     count: int
+    stage: str | None = None  # whose usual size prices the typical sum
+    expected: int = 0  # how many of `count` a usual run makes
 
 
-def role_calls(settings, count: int, output_tokens: int | None = None) -> PlannedCall:
+def role_calls(settings, count: int, output_tokens: int | None = None, *, stage: str | None = None, expected: int | None = None) -> PlannedCall:
     """`count` calls of a role (`RoleSettings`, `RoleVariant`, `ClassificationSettings`); `output_tokens` replaces the
-    role's own output cap for a stage that sends another one (`place_setting`)."""
+    role's own output cap for a stage that sends another one (`place_setting`). `expected` — how many of them a usual run
+    makes, all by default; without a `stage` the typical sum is unknown."""
     provider = settings.provider
     return PlannedCall(provider.provider, provider.model, provider.base_url, settings.max_input_chars,
-                       settings.max_output_tokens if output_tokens is None else output_tokens, count)
+                       settings.max_output_tokens if output_tokens is None else output_tokens, count, stage,
+                       count if expected is None else expected)
 
 
 def evaluator_calls(config, count: int) -> PlannedCall:
     from ..providers.cloud import ENDPOINTS
     return PlannedCall(config.provider, config.model or '', config.base_url or ENDPOINTS.get(config.provider),
-                       config.max_input_chars, config.max_output_tokens, count)
+                       config.max_input_chars, config.max_output_tokens, count, 'evaluate', count)
 
 
 def _call_price(repo, call: PlannedCall) -> tuple[int | None, str | None]:
@@ -115,7 +130,8 @@ def plan_bound(repo, calls: list[PlannedCall], retries=()) -> dict:
     `tariff.bound(max_input_chars·4 + 256, output_tokens)` of its own endpoint. Local calls cost nothing; with no cloud
     call there is no USD and no reason; one cloud call without a current price leaves the total None with its reason.
     `retries` (stage auto-retry, amendment 1): per target with an unspent automatic retry, the stages it may be spent on;
-    a group adds one call at its dearest candidate (a candidate's `count` is ignored), an empty group nothing."""
+    a group adds one call at its dearest candidate (a candidate's `count` is ignored), an empty group nothing.
+    `typical_usd` counts the expected calls only, without retries (TYPICAL-COST)."""
     result = empty()
     calls = [call for call in calls if call.count > 0]
     groups = [group for group in retries if group]
@@ -135,4 +151,5 @@ def plan_bound(repo, calls: list[PlannedCall], retries=()) -> dict:
         return result
     total = sum(prices[call] * call.count for call in calls) + sum(max(prices[call] for call in group) for group in groups)
     result.update(per_call_usd=usd(max(prices.values())), total_usd=usd(total))
+    result['typical_usd'] = typical_usd(repo, calls, result['total_usd'])
     return result

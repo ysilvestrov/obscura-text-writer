@@ -56,7 +56,7 @@ def compare_plan(repo, story_id: str, view=None, pending=None, scene_id: str | N
 def _plan(repo, view, story, scenes: list[list], resumed: bool, calls: dict[str, int], no_role: str, no_scenes: str) -> dict:
     """`scenes` — [scene id, what its part of the plan is made of] in book order; `calls` — the counts `memory_cost` takes."""
     from ..characters.extract_plan import NO_BUDGET_LIMIT, _tariff
-    from .audit_cost import CLOUD
+    from .audit_cost import CLOUD, agreed_cost
     from .memory_build import memory_cost
     settings = get_role_settings(repo, story.id).get('memory')
     if settings is not None and not settings.provider.model.strip():
@@ -85,7 +85,7 @@ def _plan(repo, view, story, scenes: list[list], resumed: bool, calls: dict[str,
         'context_tokens': settings.context_tokens, 'temperature': settings.temperature}
     payload = {'scenes': scenes, 'executor': executor,
                'tariff': _tariff(repo, settings) if settings is not None else None, 'budget_limit_nanos': limit,
-               'cost': result['cost']}
+               'cost': agreed_cost(result['cost'])}
     result['plan_fingerprint'] = hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).hexdigest()
     return result

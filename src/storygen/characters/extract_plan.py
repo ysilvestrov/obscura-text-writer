@@ -63,7 +63,7 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
 
     `scope='places'` (LOCATION-ENTRIES §5) also reads the head `plan` of each scene: a scene with a non-blank plan is read
     without prose too, and the fingerprint adds the scope and the plan version of each scene read."""
-    from ..generation.audit_cost import CLOUD, upper_bound
+    from ..generation.audit_cost import CLOUD, agreed_cost, empty, upper_bound
     from ..generation.extract_context import NO_MEMORY_ROLE, build_extract_context, resolve_extractor
     from ..storage.locations import cards_digest
     from ..storage.scene_cast import view_cards
@@ -72,7 +72,7 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     settings = get_role_settings(repo, story_id)
     extractor = chat_extractor(repo, story_id, scope) if executor == 'chat' else resolve_extractor(settings, scope)
     result = {'ready': False, 'reason': None, 'groups': [], 'scenes_count': 0, 'skipped': [], 'calls_bound': 0,
-              'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}, 'cards_count': 0,
+              'cost': empty(), 'cards_count': 0,
               'has_protagonist': False, 'pending_proposal': _pending_proposal(repo, story_id), 'plan_fingerprint': None}
     if extractor is None:
         result['reason'] = NO_MEMORY_ROLE
@@ -151,7 +151,7 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
                    'calls_bound': result['calls_bound']}
         result['plan_fingerprint'] = _digest(_scoped(payload, scope, prose))
         return result
-    result['cost'] = upper_bound(repo, extractor, result['calls_bound']) if groups else result['cost']
+    result['cost'] = upper_bound(repo, extractor, result['calls_bound'], {'character_extract': len(groups)}) if groups else result['cost']
     limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
     if groups and extractor.provider.provider in CLOUD and limit is None:
         result['reason'] = NO_BUDGET_LIMIT
@@ -171,7 +171,7 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
                             'base_url': extractor.provider.base_url, 'max_input_chars': extractor.max_input_chars,
                             'max_output_tokens': extractor.max_output_tokens, 'context_tokens': extractor.context_tokens},
                'tariff': _tariff(repo, extractor), 'budget_limit_nanos': limit, 'calls_bound': result['calls_bound'],
-               'cost': result['cost']}
+               'cost': agreed_cost(result['cost'])}
     result['plan_fingerprint'] = _digest(_scoped(payload, scope, prose))
     return result
 

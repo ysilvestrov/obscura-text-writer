@@ -3,8 +3,9 @@ import hashlib
 import json
 
 from ..run_models import CHAIN_STEPS, RunRequest
-from .audit_cost import CLOUD, plan_bound, role_calls
+from .audit_cost import CLOUD, agreed_cost, plan_bound, role_calls
 from .literary_plan import executor_of
+from .typical_cost import expected_passes
 
 STEP_ROLES = {'draft': 'writer', 'edit': 'editor', 'literary': 'literary', 'rewrite': 'writer'}
 RATES = ('input_per_million', 'output_per_million', 'request_usd')
@@ -112,13 +113,20 @@ def _plan(coordinator, view, scene, calls: dict[str, int], first_reason, warning
     result = {'ready': reason is None, 'reason': reason, 'warnings': warnings,
               'steps': [{'step': step, 'role': STEP_ROLES[step], 'provider': settings.provider.provider, 'model': settings.provider.model,
                          'calls': count} for step, settings, count in known],
-              'calls': sum(calls.values()), 'cost': plan_bound(repo, [role_calls(settings, count) for _, settings, count in known]),
+              'calls': sum(calls.values()), 'cost': plan_bound(repo, [
+                  role_calls(settings, count, stage=step, expected=_expected(step, settings, count)) for step, settings, count in known]),
               'replaces_prose': bool(scene.heads.get('prose')) and bool({'draft', 'edit'} & calls.keys()), **extra}
     payload = {key: result[key] for key in ('steps', 'calls', 'cost', 'replaces_prose', 'warnings', *extra)}
+    payload['cost'] = agreed_cost(result['cost'])
     payload['executors'] = executors_now(repo, view, scene.id)
     payload['budget_limit_nanos'] = repo.billing('summary', scope='story:' + view.story.id)['limit_nanos']
     result['plan_fingerprint'] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
     return result
+
+
+def _expected(step: str, settings, count: int) -> int:
+    """The calls a usual run makes of a step: no retry, and the usual passes of the editor loop."""
+    return expected_passes(settings.edit_pass_limit, count) if step == 'edit' else min(1, count)
 
 
 def step_calls(step: str, edit_pass_limit: int) -> int:

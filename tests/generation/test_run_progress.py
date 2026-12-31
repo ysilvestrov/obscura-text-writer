@@ -187,7 +187,7 @@ def test_enqueue_stores_the_cost_bound_and_scenes_of_the_preview(tmp_path, monke
     assert run.planned_telemetry == {'roles': {'auditor': {'provider': 'local', 'model': 'auditor'}}, 'calls': 2,
                                      'cost_bound_usd': None, 'scenes': 2}
     monkeypatch.setattr('storygen.generation.audit_cost.upper_bound',
-                        lambda repo, settings, calls: {'per_call_usd': '0.0309', 'total_usd': '0.0618', 'reason': None})
+                        lambda repo, settings, calls, expected: {'per_call_usd': '0.0309', 'total_usd': '0.0618', 'reason': None})
     repo2, story2, _, _ = four_scenes(tmp_path / 'priced')
     _, priced = start_book(repo2, story2, Answers(answer(95)))
     assert priced.planned_telemetry['cost_bound_usd'] == '0.0618'
@@ -274,7 +274,7 @@ def test_priced_resume_extends_the_bound_after_a_failed_call(tmp_path, monkeypat
     from storygen.storage.links import link_state
     from tests.generation.test_audit_run import decide_link
     monkeypatch.setattr('storygen.generation.audit_cost.upper_bound',
-                        lambda repo, settings, calls: {'per_call_usd': '0.0309', 'total_usd': f'{0.0309 * calls:.4f}', 'reason': None})
+                        lambda repo, settings, calls, expected: {'per_call_usd': '0.0309', 'total_usd': f'{0.0309 * calls:.4f}', 'reason': None})
     repo, story, (s1, s2, s3, s4), _ = four_scenes(tmp_path)
     worker, run = start_book(repo, story, _Priced(Answers(answer(95))))
     assert run.planned_telemetry['cost_bound_usd'] == '0.0618'

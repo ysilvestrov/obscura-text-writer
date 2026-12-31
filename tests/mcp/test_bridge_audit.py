@@ -13,6 +13,7 @@ from storygen.billing.service import set_limit  # noqa: E402
 from storygen.mcp.bridge import BRIDGE_HEADERS, build_server  # noqa: E402
 from storygen.providers.models import ProviderSettings  # noqa: E402
 from storygen.web.app import create_app  # noqa: E402
+from storygen.generation.audit_cost import agreed_cost
 
 from tests.generation.test_audit_context import auditor  # noqa: E402
 from tests.generation.test_audit_cost import tariff  # noqa: E402
@@ -50,7 +51,7 @@ def test_preview_without_confirm_starts_nothing_in_a_chat_story(tmp_path):
     assert preview['roles'] == {'auditor': {'provider': 'local', 'model': 'auditor'}}
     assert [(link['scene_id'], link['link']) for link in preview['links']] == [(scene.id, 'brief'), (scene.id, 'prose')]
     assert len(preview['plan_fingerprint']) == 64
-    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
     assert set(preview['budget']) == {'limit_usd', 'spent_usd', 'available_usd', 'default_run_limit_usd'}
     assert run_ids(app) == before
 
@@ -97,7 +98,7 @@ def test_cloud_preview_carries_the_upper_bound_of_cost(tmp_path):
     set_limit(repo, 'story:' + story.id, '10', 0)
     preview = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'audit'}))['preview']
     assert preview['ready'] is True, preview['reason']
-    assert preview['cost'] == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
+    assert agreed_cost(preview['cost']) == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
     assert preview['budget']['limit_usd'] == '10.0000'
 
 

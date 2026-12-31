@@ -17,6 +17,7 @@ from storygen.generation.worker import RunCoordinator
 from storygen.run_models import RunRequest
 from storygen.storage.repository import Repository
 from storygen.web.app import create_app
+from storygen.generation.audit_cost import agreed_cost
 from tests.generation import test_accepted_resume as accepted
 from tests.generation.test_readiness_resume_cost import stored_run
 from tests.generation.test_run_preview_cost import cloud, price
@@ -45,9 +46,10 @@ def test_continuation_prices_the_tasks_after_the_accepted_one(tmp_path):
     repo.set_head(run.request.scene_id, 'brief', brief.id, repo.get_scene(run.request.scene_id).revision)
     before = repo.get_run(run.id).model_dump()
     result = run_readiness(tmp_path, run)
-    # the edit and its retry: (20000*4+256) * $1/M + 1000 * $2/M = 0.080256 + 0.002 = 0.082256 each, 0.164512, rounded up
+    # the edit and its retry: (20000*4+256) * $1/M + 1000 * $2/M = 0.080256 + 0.002 = 0.082256 each, 0.164512, rounded up;
+    # typically one edit of 4400 tokens in and the role's 1000 of the usual 2200 out, $0.0064
     assert result['after_acceptance'] == {
-        'finished': False, 'ready': True, 'calls': 2, 'cost': {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None}}
+        'finished': False, 'ready': True, 'calls': 2, 'cost': {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'typical_usd': '0.0064', 'reason': None}}
     assert repo.get_run(run.id).model_dump() == before  # reading the preview moves nothing
 
 
@@ -94,7 +96,7 @@ def evaluation_preview(tmp_path, story, **params):
         return client.get(f'/api/stories/{story.id}/evaluate/readiness', params=params)
 
 
-ONE_JUDGE_CALL = {'per_call_usd': '0.4063', 'total_usd': '0.4063', 'reason': None}
+ONE_JUDGE_CALL = {'per_call_usd': '0.4063', 'total_usd': '0.4063', 'typical_usd': None, 'reason': None}
 JUDGE = {'provider': 'openrouter', 'model': 'judge-model'}
 
 
@@ -129,7 +131,7 @@ def test_long_story_is_priced_per_window_that_is_sent(tmp_path):
     _, story, _ = evaluated_story(tmp_path, WINDOWED)
     # two calls: 2 * 0.406256 = 0.812512, rounded up
     assert evaluation_preview(tmp_path, story, mode='story').json() == {
-        'calls': 2, 'evaluator': JUDGE, 'cost': {'per_call_usd': '0.4063', 'total_usd': '0.8126', 'reason': None}}
+        'calls': 2, 'evaluator': JUDGE, 'cost': {'per_call_usd': '0.4063', 'total_usd': '0.8126', 'typical_usd': None, 'reason': None}}
 
 
 def test_long_story_evaluation_really_makes_the_calls_of_its_preview(tmp_path):
@@ -158,7 +160,7 @@ def test_repeat_of_a_story_evaluation_prices_every_window(tmp_path):
     run = stored_run(repo, story, RunRequest(story_id=story.id, mode='evaluate', evaluation_mode='story'),
                      [{'scene_id': None, 'stage': 'evaluate'}], 0, 'failed')
     result = pending_preview(repo, run)
-    assert (result['ready'], result['calls'], result['cost']) == (
+    assert (result['ready'], result['calls'], agreed_cost(result['cost'])) == (
         True, 2, {'per_call_usd': '0.4063', 'total_usd': '0.8126', 'reason': None})
 
 
@@ -166,7 +168,7 @@ def test_codex_evaluation_has_no_usd_and_no_reason(tmp_path):
     _, story, _ = evaluated_story(tmp_path, provider='codex_cli', model=None)
     assert evaluation_preview(tmp_path, story, mode='story').json() == {
         'calls': 1, 'evaluator': {'provider': 'codex_cli', 'model': None},
-        'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}}
+        'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
 
 
 def test_evaluation_that_cannot_start_has_no_price(tmp_path):

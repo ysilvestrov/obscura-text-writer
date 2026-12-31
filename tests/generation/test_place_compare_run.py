@@ -16,6 +16,7 @@ from storygen.generation.worker import RunCoordinator
 from storygen.place_compare import COMPARE_SCHEMA
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import COMPARE_FINGERPRINT_ONLY, RunRequest
+from storygen.generation.audit_cost import agreed_cost
 from tests.generation.test_audit_run import drive
 from tests.generation.test_memory_build import tariff
 from tests.generation.test_place_setting_batch import keyed
@@ -170,7 +171,7 @@ def test_the_plan_of_a_cloud_role_is_priced_and_needs_a_limit(tmp_path):
     assert compare_plan(repo, story.id)['reason'] == NO_BUDGET_LIMIT
     set_limit(repo, 'story:' + story.id, '10', 0)
     # Two calls: 80000 * 4 + 256 input tokens at $1/M and 3000 output tokens at $2/M → 0.326256 each, 0.652512, up.
-    assert compare_plan(repo, story.id)['cost'] == {'per_call_usd': '0.3263', 'total_usd': '0.6526', 'calls': 2, 'reason': None}
+    assert agreed_cost(compare_plan(repo, story.id)['cost']) == {'per_call_usd': '0.3263', 'total_usd': '0.6526', 'calls': 2, 'reason': None}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

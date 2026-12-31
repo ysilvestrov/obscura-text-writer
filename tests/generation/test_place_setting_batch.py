@@ -20,6 +20,7 @@ from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import SETTING_FINGERPRINT_ONLY, RunRequest
 from storygen.storage.location_setting import setting_key
 from storygen.storage.locations import locations_view
+from storygen.generation.audit_cost import agreed_cost
 from tests.generation.test_audit_run import drive
 from tests.generation.test_location_context import lid, setup
 from tests.generation.test_memory_build import tariff
@@ -100,7 +101,7 @@ def test_setting_plan_lists_waiting_scenes(tmp_path):
     repo.reorder_scenes(story.id, order, repo.get_story(story.id).revision)
     plan = setting_plan(repo, story.id)
     assert (plan['scene_ids'], plan['calls'], plan['ready'], plan['reason']) == ([porch.id, kitchen.id], 4, True, None)  # and a place_compare after each
-    assert plan['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
+    assert plan['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': None}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -135,7 +136,7 @@ def test_setting_plan_of_a_cloud_role_needs_a_budget_limit_and_prices_the_calls(
     assert (plan['ready'], plan['reason']) == (True, None)
     # Input of each call: 80000 * 4 + 256 tokens at $1/M, 4000 output tokens at $2/M → 0.328256, and 3000 of the
     # place_compare after it → 0.326256; two scenes → 1.309024, up.
-    assert plan['cost'] == {'per_call_usd': '0.3283', 'total_usd': '1.3091', 'calls': 4, 'reason': None}
+    assert agreed_cost(plan['cost']) == {'per_call_usd': '0.3283', 'total_usd': '1.3091', 'calls': 4, 'reason': None}
     assert plan['plan_fingerprint'] != unlimited['plan_fingerprint']
 
 

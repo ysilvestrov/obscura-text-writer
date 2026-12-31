@@ -12,6 +12,7 @@ from storygen.billing.service import set_limit
 from storygen.domain import ContentRating
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.web.app import create_app
+from storygen.generation.audit_cost import agreed_cost
 from tests.billing.test_stale_refresh import DeadCatalog, Factory, OPENROUTER, store, two_days_later
 from tests.generation.test_audit_verdict import unchecked_scene
 from tests.web.test_impact_runs_removed import saved_impact_run
@@ -44,7 +45,7 @@ def test_stale_tariff_is_refreshed_and_the_preview_is_priced(tmp_path, monkeypat
         result = preview(client, story, scene, 'memory')
     # catalog $3/M in, $4/M out, but the provider serves at $5/$6, which is the ceiling:
     # (4000*4+256)*5/M + 1000*6/M = 0.08128 + 0.006 = $0.08728 per call; the memory call and its retry: $0.17456, rounded up.
-    assert (result['ready'], result['reason'], result['cost']) == (
+    assert (result['ready'], result['reason'], agreed_cost(result['cost'])) == (
         True, None, {'per_call_usd': '0.0873', 'total_usd': '0.1746', 'reason': None})
 
 
@@ -55,7 +56,7 @@ def test_dead_catalog_leaves_the_stale_price_reason(tmp_path, monkeypatch):
         result = preview(client, story, scene, 'memory')
     # the stale price does not refuse the preview; only `cost` names it
     assert (result['ready'], result['reason'], result['cost']) == (
-        True, None, {'per_call_usd': None, 'total_usd': None, 'reason': STALE})
+        True, None, {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': STALE})
 
 
 def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, monkeypatch):
@@ -67,7 +68,7 @@ def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, m
         after = preview(client, story, scene, 'rebuild_memory')
     # (4000*4+256) * $1/M + 1000 * $2/M = 0.016256 + 0.002 = $0.018256 per call;
     # the memory call of the one scene and its retry: $0.036512, rounded up.
-    assert (before['ready'], before['reason'], before['cost']) == (
+    assert (before['ready'], before['reason'], agreed_cost(before['cost'])) == (
         True, None, {'per_call_usd': '0.0183', 'total_usd': '0.0366', 'calls': 2, 'reason': None})
     assert re.fullmatch('[0-9a-f]{64}', before['plan_fingerprint']) is not None
     assert factory.catalog.calls == 1  # the second preview really refreshed the tariff

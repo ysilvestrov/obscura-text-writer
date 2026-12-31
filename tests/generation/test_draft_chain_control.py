@@ -4,7 +4,7 @@ import pytest
 from storygen.billing.service import set_limit
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.domain import RevisionConflict, SceneCreate
-from storygen.generation.audit_cost import NO_PRICE
+from storygen.generation.audit_cost import NO_PRICE, agreed_cost
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.generation.draft_chain import (CANNOT_CONTINUE, CONTINUE_INSTEAD, INTERRUPTED, NOT_EDITED, OTHER_REQUEST, PLAN_CHANGED,
                                              TERMS_CHANGED, chain_state, continue_chain, start)
@@ -47,7 +47,7 @@ def test_the_preview_names_the_steps_and_writes_nothing(tmp_path):
     assert [(item['step'], item['role'], item['model'], item['calls']) for item in plan['steps']] == [
         ('draft', 'writer', 'writer', 2), ('edit', 'editor', 'editor', 3), ('literary', 'literary', 'literary', 2), ('rewrite', 'writer', 'writer', 1)]
     assert (plan['ready'], plan['reason'], plan['calls'], plan['cost'], plan['replaces_prose'], plan['warnings']) == (
-        True, None, 8, {'per_call_usd': None, 'total_usd': None, 'reason': None}, False, [])
+        True, None, 8, {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, False, [])
     assert (book.repo.get_scene(book.scene.id), book.repo.list_runs(book.story.id)) == (before, [])
 
 
@@ -61,7 +61,7 @@ def test_the_bound_counts_every_call_at_its_limits(tmp_path):
     assert (plan_of(book)['ready'], plan_of(book)['cost']['reason']) == (True, NO_PRICE)
     tariff(book.repo)
     # $1 a million in, $2 a million out: 500 000 characters × 4 + 256 tokens = $2.000256, 8000 tokens = $0.016; eight calls.
-    assert plan_of(book)['cost'] == {'per_call_usd': '2.0163', 'total_usd': '16.1301', 'reason': None}
+    assert agreed_cost(plan_of(book)['cost']) == {'per_call_usd': '2.0163', 'total_usd': '16.1301', 'reason': None}
 
 
 @pytest.mark.req('DRAFT-CHAIN')

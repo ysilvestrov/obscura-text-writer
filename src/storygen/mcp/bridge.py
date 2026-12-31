@@ -1851,7 +1851,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             cost = ready.get('cost') or {}
             preview.update({'links': ready.get('links') or [], 'invalid_scenes': ready.get('invalid_scenes'),
                             'plan_fingerprint': ready.get('plan_fingerprint'),
-                            'cost': {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}})
+                            'cost': {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'typical_usd', 'reason')}})
         if not confirm:
             return {'started': False, 'preview': preview,
                     'message': editor_approval or 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true'}

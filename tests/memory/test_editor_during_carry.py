@@ -323,7 +323,7 @@ def test_the_prose_editor_offers_the_old_memory_behind_a_stopped_carry(tmp_path)
         False, True, NEEDS_CONSENT, scenes[1].title)
     assert result['memory_review']['memory_id'] == repo.get_scene(scenes[2].id).heads['memory']
     assert (result['calls'], result['auto_retries'], result.get('reason_code')) == (2, 1, None)
-    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}  # a local model has no price
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}  # a local model has no price
 
 
 @pytest.mark.req('EDITOR-CARRY')
@@ -672,7 +672,7 @@ def test_the_prose_loop_offers_the_old_memory(tmp_path, source):
     assert result['memory_review']['memory_id'] == repo.get_scene(scenes[2].id).heads['memory']
     assert result['memory_review']['source_prose_ids'] == journal_of(repo, scenes[2]).source_prose_ids
     assert (result['calls'], result['auto_retries'], result.get('reason_code')) == (3, 0, None)
-    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
     shown = RunCoordinator(repo).readiness(story.id, scenes[3].id, source, request.editor_source_version_id)['operations']['edit_loop']
     assert (shown['ready'], shown['can_confirm'], shown['memory_review'], shown['carry_blocked_scene']) == (
         False, True, result['memory_review'], scenes[1].title)
