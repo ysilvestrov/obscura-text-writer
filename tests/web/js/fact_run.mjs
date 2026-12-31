@@ -22,7 +22,7 @@ const check={ready:true,reason:null,scenes:['s1'],skipped:[],untagged:7,calls_bo
 const texts=(mode,plan)=>previewLines(mode,plan).map(line=>line());
 
 let uk=texts('memory_facts',facts);
-assert.ok(uk.includes('Викликів не більше 4, верхня межа ціни $0.9000, орієнтовно $0.2000.'),uk.join('\n'));
+assert.ok(uk.includes('Викликів не більше 4. Орієнтовно $0.2000, не більше $0.9000.'),uk.join('\n'));
 assert.ok(uk.includes('Міряли на claude-sonnet-5-5 (зусилля medium) і англійській прозі; інша модель може дати інше.'));
 assert.ok(uk.includes('Експериментально: для мови цього твору не міряли.'));
 assert.ok(uk.some(line=>line.startsWith('Після запуску старіша Obscura не відкриє цієї теки даних')));
@@ -45,7 +45,7 @@ assert.ok(texts('fact_check',{...check,cost:{total_usd:null,reason:'ціну н�
 assert.deepEqual(texts('fact_check',{...check,models:null,warning:null,limits_hint:[],calls_bound:0}).filter(line=>line.includes('undefined')),[]);
 setLocale('en');
 const en=texts('memory_facts',facts);
-assert.ok(en.includes('At most 4 calls, upper price bound $0.9000, roughly $0.2000.'));
+assert.ok(en.includes('At most 4 calls. About $0.2000, at most $0.9000.'));
 assert.ok(en.includes('Experimental: not measured for the language of this story.'));
 assert.ok(texts('fact_check',check).includes('The result may be incomplete: 2 of 5 scenes have no memory supplement.'));
 setLocale('uk');

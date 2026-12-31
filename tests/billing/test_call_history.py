@@ -16,10 +16,12 @@ def book(tmp_path):
     return repo, repo.create_story(StoryCreate(title='Книга')).id
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_an_empty_ledger_has_no_history(book):
     assert recent_usage(book[0]) == {}
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_the_twenty_newest_calls_are_kept_the_newest_first(book):
     repo, story = book
     for number in range(1, 22):
@@ -27,6 +29,7 @@ def test_the_twenty_newest_calls_are_kept_the_newest_first(book):
     assert recent_usage(repo) == {MEMORY: [(number, number * 10) for number in range(21, 1, -1)]}
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_calls_are_kept_apart_by_stage_model_and_address_and_shared_by_stories(book):
     repo, story = book
     other = repo.create_story(StoryCreate(title='Інша')).id
@@ -40,6 +43,7 @@ def test_calls_are_kept_apart_by_stage_model_and_address_and_shared_by_stories(b
         ('memory', 'venice', 'cloud-model', 'https://api.venice.ai/api/v1'): [(5, 5)]}
 
 
+@pytest.mark.req('TYPICAL-COST')
 @pytest.mark.parametrize('fields', [
     {'state': 'unresolved'}, {'state': 'sent'}, {'cost_source': 'unpriced'}, {'usage': None}, {'usage': {}},
     {'usage': {'prompt_tokens': 0, 'completion_tokens': 5}}, {'usage': {'prompt_tokens': 5, 'completion_tokens': -1}},
@@ -52,6 +56,7 @@ def test_a_call_that_proves_no_size_is_left_out(book, fields):
     assert recent_usage(repo) == {MEMORY: [(7, 7)]}
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_broken_row_is_left_out(book):
     repo, story = book
     paid(repo, story, 'memory', (7, 7))
@@ -60,6 +65,7 @@ def test_a_broken_row_is_left_out(book):
     assert recent_usage(repo) == {MEMORY: [(7, 7)]}
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_the_ledger_is_read_again_only_after_it_changed(book, monkeypatch):
     repo, story = book
     reads, read = [], call_history._read

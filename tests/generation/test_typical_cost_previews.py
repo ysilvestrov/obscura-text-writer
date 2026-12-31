@@ -48,6 +48,7 @@ def one_scene(tmp_path, count=1):
     return repo, story, scenes
 
 
+@pytest.mark.req('TYPICAL-COST')
 @pytest.mark.parametrize('stage', MAIN)
 def test_a_stage_run_expects_its_one_call_and_no_retry(tmp_path, stage):
     repo, story, (scene,) = one_scene(tmp_path)
@@ -56,6 +57,7 @@ def test_a_stage_run_expects_its_one_call_and_no_retry(tmp_path, stage):
     assert (result['calls'], result['cost']['typical_usd']) == (2, '0.01')
 
 
+@pytest.mark.req('TYPICAL-COST')
 @pytest.mark.parametrize('fields, typical', [
     ({}, '0.04'), ({'edit_workflow': 'loop', 'edit_pass_limit': 5}, '0.06'), ({'edit_workflow': 'loop', 'edit_pass_limit': 2}, '0.05')],
     ids=['single', 'five-passes', 'two-passes'])
@@ -65,6 +67,7 @@ def test_a_scene_run_expects_its_stages_and_three_passes_of_the_editor(tmp_path,
     assert preview(repo, RunRequest(story_id=story.id, scene_id=scene.id, mode='scene', **fields))['cost']['typical_usd'] == typical
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_scene_with_places_expects_its_setting_and_the_comparison(tmp_path):
     repo, story, living, _ = places_book(tmp_path)
     tariff(repo)
@@ -73,12 +76,14 @@ def test_a_scene_with_places_expects_its_setting_and_the_comparison(tmp_path):
     assert preview(repo, RunRequest(story_id=story.id, scene_id=living.id, mode='scene'))['cost']['typical_usd'] == '0.06'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_batch_expects_the_stages_of_every_scene(tmp_path):
     repo, story, scenes = one_scene(tmp_path, 3)
     cent_calls(repo, story.id, *MAIN)
     assert preview(repo, RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='remaining'))['cost']['typical_usd'] == '0.08'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_resumed_scene_expects_the_tasks_left(tmp_path):
     repo, story, (scene,) = one_scene(tmp_path)
     prosed(repo, scene)
@@ -90,6 +95,7 @@ def test_a_resumed_scene_expects_the_tasks_left(tmp_path):
     assert pending_preview(repo, single)['cost']['typical_usd'] == '0.02'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_resumed_editor_loop_expects_three_passes(tmp_path):
     repo, story, (scene,) = one_scene(tmp_path)
     prosed(repo, scene)
@@ -101,6 +107,7 @@ def test_a_resumed_editor_loop_expects_three_passes(tmp_path):
     assert pending_preview(repo, loop)['cost']['typical_usd'] == '0.04'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_plan_without_a_history_shows_the_table(tmp_path):
     repo, story, (scene,) = one_scene(tmp_path)
     # the role allows 1000 tokens out: brief 16900 + 2 * 750, draft 17600 + 2 * 1000, edit 4400 + 2 * 1000, memory 8500 + 2 * 1000:
@@ -108,12 +115,14 @@ def test_a_plan_without_a_history_shows_the_table(tmp_path):
     assert preview(repo, RunRequest(story_id=story.id, scene_id=scene.id, mode='scene'))['cost']['typical_usd'] == '0.06'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_prepare_expects_one_call(tmp_path):
     repo, story, _ = one_scene(tmp_path)
     cent_calls(repo, story.id, 'prepare')
     assert preview(repo, RunRequest(story_id=story.id, mode='prepare'))['cost']['typical_usd'] == '0.01'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_memory_build_expects_one_call_of_each_kind(tmp_path):
     repo, story, _ = one_scene(tmp_path)
     cent_calls(repo, story.id, 'memory', 'place_setting', 'place_compare')
@@ -121,6 +130,7 @@ def test_a_memory_build_expects_one_call_of_each_kind(tmp_path):
     assert (cost['calls'], cost['typical_usd']) == (9, '0.06')
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_check_of_links_expects_each_link_once(tmp_path):
     repo, story, (scene,) = unchecked_scene(tmp_path)
     auditor(repo, story, provider=CLOUD, max_input_chars=20_000, max_output_tokens=1000)
@@ -132,6 +142,7 @@ def test_a_check_of_links_expects_each_link_once(tmp_path):
     assert preview(repo, scene_request(story, scene))['cost']['typical_usd'] == '0.02'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_rewrite_by_comments_expects_one_call(tmp_path):
     repo, story, scene, _ = fix.story_of(tmp_path)
     save_role_settings(repo, story.id, 'writer', big(), repo.get_story(story.id).revision)
@@ -142,6 +153,7 @@ def test_a_rewrite_by_comments_expects_one_call(tmp_path):
     assert preview(repo, run.request)['cost']['typical_usd'] == '0.01'
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_classification_has_a_typical_sum_only_from_its_history(tmp_path):
     repo, scene, attempt = classification.fixture(tmp_path)
     story = repo.get_story(scene.story_id)
@@ -156,6 +168,7 @@ def test_a_classification_has_a_typical_sum_only_from_its_history(tmp_path):
     assert (before, preview(repo, request)['cost']['typical_usd']) == (None, '0.01')
 
 
+@pytest.mark.req('TYPICAL-COST')
 def test_a_scene_with_an_evaluator_has_a_typical_sum_only_from_its_history(tmp_path):
     repo, story, (scene,) = one_scene(tmp_path)
     save_evaluation_settings(repo, story.id, EvaluationSettings(config=EvaluatorConfig(
@@ -197,6 +210,13 @@ def compare_book(tmp_path):
     return repo, 'place_compare', lambda: compare_plan(repo, story.id), '0.02'
 
 
+def memory_book(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['Перша.', 'Друга.'], memory_role=cloud_role(20_000))
+    tariff(repo)
+    limit(repo, story)
+    return repo, 'memory', lambda: preview(repo, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='rebuild_memory')), '0.02'
+
+
 def chain_book(tmp_path):
     book = Book(tmp_path)
     for name in ('writer', 'editor', 'literary'):
@@ -215,8 +235,9 @@ def fix_book(tmp_path):
     return repo, 'rewrite', lambda: fix_plan(repo, scene.id, 'prose'), '0.01'
 
 
-@pytest.mark.parametrize('book', [extract_book, entities_book, setting_book, compare_book, chain_book, fix_book],
-                         ids=['extract', 'entities', 'setting', 'compare', 'chain', 'fix'])
+@pytest.mark.req('TYPICAL-COST')
+@pytest.mark.parametrize('book', [extract_book, entities_book, setting_book, compare_book, memory_book, chain_book, fix_book],
+                         ids=['extract', 'entities', 'setting', 'compare', 'memory', 'chain', 'fix'])
 def test_new_calls_change_the_typical_sum_and_not_the_plan(tmp_path, book):
     repo, stage, plan, typical = book(tmp_path)
     before = plan()

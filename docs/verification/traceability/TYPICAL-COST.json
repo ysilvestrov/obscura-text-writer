@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "TYPICAL-COST-S01",
+      "requirement": "TYPICAL-COST",
+      "scope": "Історія моделі заступає таблицю. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_call_history.py::test_the_ledger_is_read_again_only_after_it_changed",
+        "tests/billing/test_call_history.py::test_calls_are_kept_apart_by_stage_model_and_address_and_shared_by_stories",
+        "tests/billing/test_call_history.py::test_a_call_that_proves_no_size_is_left_out",
+        "tests/generation/test_typical_cost.py::test_two_calls_leave_the_table",
+        "tests/generation/test_typical_cost.py::test_three_calls_make_a_history_and_its_median_prices_the_run",
+        "tests/billing/test_call_history.py::test_an_empty_ledger_has_no_history",
+        "tests/billing/test_call_history.py::test_the_twenty_newest_calls_are_kept_the_newest_first",
+        "tests/billing/test_call_history.py::test_a_broken_row_is_left_out",
+        "tests/generation/test_typical_cost.py::test_half_a_token_is_rounded_up",
+        "tests/generation/test_typical_cost.py::test_the_output_is_no_longer_than_the_role_allows",
+        "tests/generation/test_typical_cost.py::test_a_stage_without_any_data_leaves_the_whole_run_without_a_typical_sum",
+        "tests/generation/test_typical_cost.py::test_local_calls_have_no_price_and_do_not_hide_the_cloud_ones",
+        "tests/generation/test_typical_cost.py::test_no_tariff_no_bound_and_no_calls_give_no_sum",
+        "tests/generation/test_typical_cost.py::test_an_unreadable_ledger_leaves_the_table",
+        "tests/generation/test_typical_cost.py::test_the_table_is_the_one_of_the_design",
+        "tests/generation/test_typical_cost_previews.py::test_a_plan_without_a_history_shows_the_table"
+      ]
+    },
+    {
+      "id": "TYPICAL-COST-S02",
+      "requirement": "TYPICAL-COST",
+      "scope": "Очікувані виклики. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_typical_cost_previews.py::test_a_scene_run_expects_its_stages_and_three_passes_of_the_editor",
+        "tests/generation/test_typical_cost.py::test_only_the_expected_calls_are_counted",
+        "tests/generation/test_typical_cost.py::test_the_bound_carries_the_typical_sum_without_the_retries",
+        "tests/generation/test_typical_cost.py::test_an_editor_loop_expects_three_passes_and_at_least_one_more",
+        "tests/generation/test_typical_cost_previews.py::test_a_stage_run_expects_its_one_call_and_no_retry",
+        "tests/generation/test_typical_cost_previews.py::test_a_scene_with_places_expects_its_setting_and_the_comparison",
+        "tests/generation/test_typical_cost_previews.py::test_a_batch_expects_the_stages_of_every_scene",
+        "tests/generation/test_typical_cost_previews.py::test_a_resumed_scene_expects_the_tasks_left",
+        "tests/generation/test_typical_cost_previews.py::test_a_resumed_editor_loop_expects_three_passes",
+        "tests/generation/test_typical_cost_previews.py::test_prepare_expects_one_call",
+        "tests/generation/test_typical_cost_previews.py::test_a_memory_build_expects_one_call_of_each_kind",
+        "tests/generation/test_typical_cost_previews.py::test_a_check_of_links_expects_each_link_once",
+        "tests/generation/test_typical_cost_previews.py::test_a_rewrite_by_comments_expects_one_call",
+        "tests/generation/test_typical_cost_previews.py::test_a_classification_has_a_typical_sum_only_from_its_history",
+        "tests/generation/test_typical_cost_previews.py::test_a_scene_with_an_evaluator_has_a_typical_sum_only_from_its_history"
+      ]
+    },
+    {
+      "id": "TYPICAL-COST-S03",
+      "requirement": "TYPICAL-COST",
+      "scope": "Сума не вища за межу. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_typical_cost.py::test_the_shown_sum_never_passes_the_bound",
+        "tests/generation/test_typical_cost.py::test_sums_are_rounded_up_to_a_cent_or_to_a_hundredth_of_it"
+      ]
+    },
+    {
+      "id": "TYPICAL-COST-S04",
+      "requirement": "TYPICAL-COST",
+      "scope": "Нові виклики не змінюють плану. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_typical_cost_previews.py::test_new_calls_change_the_typical_sum_and_not_the_plan"
+      ]
+    },
+    {
+      "id": "TYPICAL-COST-S05",
+      "requirement": "TYPICAL-COST",
+      "scope": "Обидві суми в діалозі. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_typical_cost_ui.py::test_the_usual_price_beside_the_bound"
+      ]
+    },
+    {
+      "id": "TYPICAL-COST-S06",
+      "requirement": "TYPICAL-COST",
+      "scope": "Орієнтовна сума змінилася за відкритим вікном. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_typical_cost_ui.py::test_the_usual_price_beside_the_bound"
+      ]
+    }
+  ]
+}

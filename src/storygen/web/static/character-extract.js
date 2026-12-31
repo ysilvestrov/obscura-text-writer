@@ -1,4 +1,4 @@
-import {callCount,moneyValue,extractSummary} from './amounts.js';
+import {bothSums,callCount,moneyValue,extractSummary} from './amounts.js';
 import {t,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
 import {showDiagnostic} from './role-settings-link.js';
 import {choiceBody,drawPlaceProposal,startingChoices} from './place-proposal.js';
@@ -16,7 +16,7 @@ const POLL_MS=2000;
 
 // The server's rounded-up total is shown as is (as the memory build); a per-call price is never multiplied out.
 export function costText(cost){
-  if(moneyValue(cost?.total_usd)!==null)return t('character_extract.ui.cost_total',{p0:cost.total_usd});
+  if(moneyValue(cost?.total_usd)!==null)return bothSums(cost)??t('character_extract.ui.cost_total',{p0:cost.total_usd});
   return cost?.reason?t('character_extract.ui.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('character_extract.ui.cost_unknown');
 }
 

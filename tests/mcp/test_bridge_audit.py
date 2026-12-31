@@ -13,7 +13,6 @@ from storygen.billing.service import set_limit  # noqa: E402
 from storygen.mcp.bridge import BRIDGE_HEADERS, build_server  # noqa: E402
 from storygen.providers.models import ProviderSettings  # noqa: E402
 from storygen.web.app import create_app  # noqa: E402
-from storygen.generation.audit_cost import agreed_cost
 
 from tests.generation.test_audit_context import auditor  # noqa: E402
 from tests.generation.test_audit_cost import tariff  # noqa: E402
@@ -98,7 +97,8 @@ def test_cloud_preview_carries_the_upper_bound_of_cost(tmp_path):
     set_limit(repo, 'story:' + story.id, '10', 0)
     preview = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'audit'}))['preview']
     assert preview['ready'] is True, preview['reason']
-    assert agreed_cost(preview['cost']) == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
+    # the usual two calls (7460 and 6960 tokens, $0.01442) would pass the bound of so small a role
+    assert preview['cost'] == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'typical_usd': '0.0126', 'reason': None}
     assert preview['budget']['limit_usd'] == '10.0000'
 
 

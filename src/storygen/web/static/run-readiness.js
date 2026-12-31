@@ -1,6 +1,6 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {needsKey} from './provider-key.js';
-import {callCount,moneyValue,callsNote,callsAndCostText} from './amounts.js';
+import {bothSums,callCount,moneyValue,callsNote,callsAndCostText} from './amounts.js';
 // WORKSPACE-TRANSITION (spec §2 п. 6, §4): actions whose request carries the current scene's id.
 export const SCENE_OPERATIONS=new Set(['brief','draft','memory','edit_loop','scene','remaining','audit','rebuild_memory','primary','evaluate']);
 // While the material loads every action waits; after a failed load only the actions on the current scene do.
@@ -70,7 +70,7 @@ function planConfirmationText(operation){
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const lines=[
     ...memoryRangeLines(operation.memory_range),
-    callsAndCostText(calls,cost&&{...cost,typical_usd:null},freeRun(cost,Object.values(operation.roles))),
+    callsAndCostText(calls,cost,freeRun(cost,Object.values(operation.roles))),
     retries&&callCount(calls)?t('run.confirm_retries',{p0:retries}):'',
     ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),
     warnings.length?t('m_82ee1cb44ed7')+warnings.map(item=>diagnostic(item)).join('\n'):'',
@@ -89,11 +89,11 @@ export function memoryBuildSummary(count,number,preview){
   return retries?t('memory_build.ui.summary_retries',{p0:count,p1:number,p2:preview.calls,p3:retries})
     :t('memory_build.ui.summary',{p0:count,p1:number,p2:preview.calls});
 }
-// BUDGET-001-S06: the server's rounded-up bound as is; else its reason; a run with no cloud call costs nothing. A preview
+// BUDGET-001-S06: the server's rounded-up bound as is, with the usual price before it (TYPICAL-COST); else its reason; a run with no cloud call costs nothing. A preview
 // refused before its calls are known has no `cost`, and then nothing is claimed about the price.
 export function costLine(cost){
   if(!cost)return '';
-  if(cost.total_usd!=null)return moneyValue(cost.total_usd)===null?t('amounts.cost_unknown'):t('audit.cost_total',{p0:cost.total_usd});
+  if(cost.total_usd!=null)return moneyValue(cost.total_usd)===null?t('amounts.cost_unknown'):bothSums(cost)??t('audit.cost_total',{p0:cost.total_usd});
   return cost.reason?t('audit.cost_unknown',{p0:diagnostic(cost.reason)}):t('run.cost_free');
 }
 // BUDGET-001-S06: a plan whose `cost` has neither a sum nor a reason calls no cloud model. The exception is a resume of a
@@ -108,6 +108,13 @@ export function continuationText(operation){
   const next=operation?.after_acceptance;
   if(next?.finished)return t('run.continue_last');
   return [t('m_371741f40974'),next?.ready?(callCount(next.calls)===0?callsNote(0):costLine(next.cost)):''].filter(Boolean).join('\n');
+}
+// TYPICAL-COST: the usual price moves with every finished call of the model, so a consent text read again is compared
+// without it; the bound, the calls and the models still have to be the ones the author agreed to.
+export function withoutTypical(operation){
+  const strip=item=>item?.cost?{...item,cost:{...item.cost,typical_usd:null}}:item;
+  const next=operation?.after_acceptance;
+  return next?{...strip(operation),after_acceptance:strip(next)}:strip(operation);
 }
 export function confirmationText(operation){
   if(operation.roles?.auditor)return auditConfirmationText(operation);

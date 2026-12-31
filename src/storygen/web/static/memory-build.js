@@ -1,4 +1,4 @@
-import {callCount,moneyValue} from './amounts.js';
+import {bothSums,callCount,moneyValue} from './amounts.js';
 import {t,uiText,diagnostic} from './i18n.js';
 import {operationReason,memoryBuildSummary} from './run-readiness.js';
 import {refreshBook} from './series-status.js';
@@ -18,7 +18,7 @@ import {sendsText} from './memory-sends.js';
 
 // The server's rounded-up total is shown as is; a per-call price is never multiplied out. Unknown → the reason, if any.
 export function costText(cost){
-  if(moneyValue(cost?.total_usd)!==null)return t('memory_build.ui.cost_total',{p0:cost.total_usd});
+  if(moneyValue(cost?.total_usd)!==null)return bothSums(cost)??t('memory_build.ui.cost_total',{p0:cost.total_usd});
   return cost?.reason?t('memory_build.ui.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('memory_build.ui.cost_unknown');
 }
 

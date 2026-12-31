@@ -29,7 +29,7 @@ Notes saved without text changes do not make later scenes outdated. Limits: up t
 3. The Literary editor leaves notes.
 4. The Scribe rewrites the text by them, and every change is accepted into the draft.
 
-The dialog shows the model of each step, the greatest number of calls and the upper bound of the cost; the real cost is usually much lower. Press **Start**. The finished text is on the **Draft** tab, also when there were no notes, and the **Prose** tab has the version after the Copyeditor. What was accepted without you is marked **Accepted automatically**; you can change the choice in the last rewrite until you edit the draft.
+The dialog shows the model of each step, the greatest number of calls, the usual price and the upper bound; the real cost is usually much lower than the bound. Press **Start**. The finished text is on the **Draft** tab, also when there were no notes, and the **Prose** tab has the version after the Copyeditor. What was accepted without you is marked **Accepted automatically**; you can change the choice in the last rewrite until you edit the draft.
 
 - **Cancel** ends the polish for good; run the remaining steps with their own buttons.
 - After a pause, a failure or a restart of Obscura press **Continue the polish**: the dialog shows the bound of the steps left.
