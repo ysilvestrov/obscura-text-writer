@@ -12,9 +12,11 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'prepare_v1': ('storygen.generation', 'prepare', BOTH),
     'brief_v2': ('storygen.generation', 'brief', BOTH),
     'brief_v3': ('storygen.generation', 'brief', BOTH),
+    'brief_v4': ('storygen.generation', 'brief', BOTH),  # CARD-PHRASING
     'writer_v1': ('storygen.generation', 'writer', BOTH),
     'writer_v2': ('storygen.generation', 'writer', BOTH),
     'writer_v3': ('storygen.generation', 'writer', BOTH),  # STORY-TIME-S08: no exact clock time
+    'writer_v4': ('storygen.generation', 'writer', BOTH),  # CARD-PHRASING
     'outliner_v1': ('storygen.generation', 'outliner', BOTH),  # SCENE-OUTLINE
     'editor_v1': ('storygen.generation', 'editor', BOTH),
     'copyeditor_v1': ('storygen.generation', 'copyeditor', BOTH),
@@ -31,6 +33,7 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'literary_book_v1': ('storygen.generation', 'literary_book', BOTH),  # LITERARY-EDITOR: the whole book at once
     'literary_book_v2': ('storygen.generation', 'literary_book', BOTH),
     'assisted_writer_v1': ('storygen.generation', 'assisted_writer', BOTH),
+    'assisted_writer_v2': ('storygen.generation', 'assisted_writer', BOTH),  # CARD-PHRASING
     'publication_metadata_v1': ('storygen.generation', 'publication_metadata', BOTH),
     'publication_metadata_v2': ('storygen.generation', 'publication_metadata', BOTH),
     'character_extract_v1': ('storygen.generation', 'character_extract', BOTH),

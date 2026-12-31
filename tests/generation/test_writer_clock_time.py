@@ -20,8 +20,8 @@ def test_v3_is_v2_plus_the_clock_rule(language, sentence):
 
 @pytest.mark.req('STORY-TIME')
 @pytest.mark.parametrize('language', ['uk', 'en'])
-def test_standard_draft_prompt_is_writer_v3(language):
-    assert default_prompt('draft', language) == load_prompt('writer_v3', language)
+def test_standard_draft_prompt_keeps_the_v3_text(language):
+    assert default_prompt('draft', language).startswith(load_prompt('writer_v3', language)[:-1] + ' ')
 
 
 @pytest.mark.req('STORY-TIME')

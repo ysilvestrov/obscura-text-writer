@@ -22,10 +22,12 @@ CYRILLIC = re.compile('[Ѐ-ӿ]')
 # SHA-256 prefixes of the Ukrainian prompts before #32; Ukrainian requests must not change.
 UK_BASELINE = {
     'role:prepare': 'd33418790b6a0bb6',
-    # CONTEXT-002-S06: the standard brief prompt is brief_v3 (core state rules); STORY-TIME-S08: the standard draft
-    # prompt is writer_v3 (no exact clock time). The previous texts stay pinned under their own keys.
-    'role:brief': '62689cc18f4538fb',
-    'role:draft': 'c015dab6fe0620eb',
+    # CARD-PHRASING: the standard prompts are brief_v4, writer_v4 and assisted_writer_v2 (embody the card, do not retell it).
+    # The previous texts stay pinned under their own keys.
+    'role:brief': '7c531e2c7254444f',
+    'role:draft': 'c9cf761d47f20efd',
+    'brief_v3': '62689cc18f4538fb',
+    'writer_v3': 'c015dab6fe0620eb',
     'brief_v2': '3bbf05d8d1f606c2',
     'writer_v1': 'ee176d3435113848',
     'writer_v2': '529d616e36b657dc',
@@ -38,6 +40,7 @@ UK_BASELINE = {
     # MEMORY-002-S23: plus the sentence on an emptied carried / company slot.
     'role:memory': '17b5a2a7cd8a3d40',
     'assisted_writer_v1': '3922abece0145c4a',
+    'assisted_writer_v2': 'bd7115338ab4d02e',
     'publication_metadata_v1': '437acd9305806407',
     'publication_metadata_v2': 'ed83df328420932c',  # R16-SUGGEST-S07: the idea and the coverage of a long book
     'markdown': '765b0f5d1cdaeaf3',
@@ -122,7 +125,7 @@ def role(**values):
 def test_english_story_gets_english_brief_prompt(tmp_path):
     repo, story, scene = english_story(tmp_path)
     context = build_context(repo, scene.id, 'brief', role())
-    assert context.system_text.startswith(load_prompt('brief_v3', 'en'))
+    assert context.system_text.startswith(load_prompt('brief_v4', 'en'))
     assert not CYRILLIC.search(context.system_text)
 
 
@@ -139,10 +142,10 @@ def test_custom_prompt_kept_in_english_story(tmp_path):
 
 
 # SHA-256 prefixes of composed Ukrainian system messages, computed on 3d53405 (before #32) for this exact world.
-# brief: brief_v3 (CONTEXT-002-S06); draft: writer_v3 (STORY-TIME-S08).
-UK_COMPOSED = {'brief': 'ac7c79fe465e7738', 'draft': 'd955c6a6c605749e', 'edit:prose': '0dc1fc7617be6fee',
+# brief: brief_v4, draft: writer_v4, rewrite: assisted_writer_v2 (CARD-PHRASING).
+UK_COMPOSED = {'brief': 'd94b83f781635658', 'draft': 'd9f9a22c6abe98ff', 'edit:prose': '0dc1fc7617be6fee',
                'edit:patches': '6c75942798c4c7f9', 'edit:diff': '741b53530766c35b', 'memory': '17b5a2a7cd8a3d40',
-               'rewrite': 'e1fc4a0a52f7ad36'}
+               'rewrite': '6705063735505f18'}
 
 
 @pytest.mark.req('STORY-LANGUAGE')

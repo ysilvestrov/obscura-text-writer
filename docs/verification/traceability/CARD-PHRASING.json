@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CARD-PHRASING-S01",
+      "requirement": "CARD-PHRASING",
+      "scope": "Правило в запитах трьох етапів обома мовами, у чаті; без нього — план за бітами.",
+      "tests": [
+        "tests/generation/test_card_phrasing.py::test_requests_of_a_story_without_custom_prompts_carry_the_rule",
+        "tests/generation/test_card_phrasing.py::test_the_scene_outline_prompt_has_no_rule",
+        "tests/generation/test_card_phrasing.py::test_a_chat_gets_the_rule_and_existing_texts_do_not_depend_on_the_prompt"
+      ]
+    },
+    {
+      "id": "CARD-PHRASING-S02",
+      "requirement": "CARD-PHRASING",
+      "scope": "Власний промпт однієї ролі не змінює іншого етапу; переписування має правило завжди.",
+      "tests": [
+        "tests/generation/test_card_phrasing.py::test_a_custom_writer_prompt_changes_only_the_draft",
+        "tests/generation/test_card_phrasing.py::test_a_custom_planner_prompt_changes_only_the_brief"
+      ]
+    },
+    {
+      "id": "CARD-PHRASING-S03",
+      "requirement": "CARD-PHRASING",
+      "scope": "Запити завдання й чернетки не залежать від версії промпту.",
+      "tests": [
+        "tests/generation/test_card_phrasing.py::test_a_chat_gets_the_rule_and_existing_texts_do_not_depend_on_the_prompt"
+      ]
+    },
+    {
+      "id": "CARD-PHRASING-S04",
+      "requirement": "CARD-PHRASING",
+      "scope": "Рядки обох шаблонів — окремі поля після імпорту; заміна успадкованого поля.",
+      "tests": [
+        "tests/web/test_author_templates.py::test_voice_samples_and_clothing_are_separate_fields_of_a_card"
+      ]
+    },
+    {
+      "id": "CARD-PHRASING-S05",
+      "requirement": "CARD-PHRASING",
+      "scope": "Нова версія дорівнює попередній плюс один фрагмент.",
+      "tests": [
+        "tests/generation/test_card_phrasing.py::test_new_versions_are_the_earlier_ones_plus_the_rule"
+      ]
+    }
+  ]
+}

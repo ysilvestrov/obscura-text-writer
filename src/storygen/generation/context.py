@@ -178,7 +178,7 @@ def stage_system_text(repo,story,scene,stage,settings,fragments: dict,refs: list
     else:
         if stage=='rewrite':
             from ..language import load_prompt
-            system=load_prompt('assisted_writer_v1',story.language)
+            system=load_prompt('assisted_writer_v2',story.language)
         else:system=role_prompt(stage,settings,story.language)
     if stage in {'draft','edit','rewrite'}:
         source_id=fragments.get('copyedit_draft_id') or fragments.get('rewrite_source_id')

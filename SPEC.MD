@@ -117,6 +117,7 @@ Storygen автоматизує створення українського оп
 - [SCENE-PLAN-TEMPLATE — План нової сцени з попередньої](docs/spec-sections/SCENE-PLAN-TEMPLATE.md)
 - [PLAN-NUMBERING — Перенумерація пунктів плану сцени](docs/spec-sections/PLAN-NUMBERING.md)
 - [SCENE-CAST-DISPLAY — Імена замість редагування ID](docs/spec-sections/SCENE-CAST-DISPLAY.md)
+- [CARD-PHRASING — Картка втілюється, а не переказується](docs/spec-sections/CARD-PHRASING.md)
 - [CHARACTER-IMPORT — Початкові картки з Markdown](docs/spec-sections/CHARACTER-IMPORT.md)
 - [CHARACTER-TIME — Доступність відомостей за порядком сцен](docs/spec-sections/CHARACTER-TIME.md)
 - [A6. Пам’ять та редактура](docs/spec-sections/architecture-a6.md)

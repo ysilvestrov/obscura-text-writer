@@ -48,11 +48,11 @@ def variant(low='openrouter/x', **extra):
 
 def writer_with_variant(main='venice/unc', low='openrouter/x', **extra):
     # The main role's own limits (8192) differ from the variant's (16384), so a test sees which of them a context took.
-    return RoleSettings(provider=provider(main), context_tokens=8192, low_rating_variant=variant(low, **extra))
+    return RoleSettings(provider=provider(main), context_tokens=12288, low_rating_variant=variant(low, **extra))
 
 
 def writer_without_variant(main='venice/unc'):
-    return RoleSettings(provider=provider(main), context_tokens=8192)
+    return RoleSettings(provider=provider(main), context_tokens=12288)
 
 
 @pytest.mark.req('MODEL-001')
@@ -124,7 +124,7 @@ def test_draft_context_uses_variant_limits_and_changes_fingerprint(tmp_path):
     assert build_context(repo, item.id, 'brief', role).settings.provider.model == 'local/main'  # Planner stage: not routed.
     repo.update_story_rating(item.story_id, R(0, 2, 0), repo.get_story(item.story_id).revision)
     high = build_context(repo, item.id, 'draft', role)
-    assert high.settings.provider.model == 'local/main' and high.settings.context_tokens == 8192
+    assert high.settings.provider.model == 'local/main' and high.settings.context_tokens == 12288
     assert high.fingerprint != low.fingerprint
 
 
@@ -261,7 +261,7 @@ def test_rewrite_context_routes_to_the_variant(rewrite_case):
     assert (low.settings.provider.model, low.settings.context_tokens, low.settings.max_output_tokens) == ('local/low', 16384, 1024)
     repo.update_scene_rating(item.id, R(0, 2, 0), repo.get_scene(item.id).revision)
     high = build_rewrite_context(repo, request)
-    assert high.settings.provider.model == 'local/main' and high.settings.context_tokens == 8192
+    assert high.settings.provider.model == 'local/main' and high.settings.context_tokens == 12288
 
 
 @pytest.mark.req('MODEL-001')
