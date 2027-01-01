@@ -79,7 +79,7 @@ const fire=(name,detail)=>doc.dispatchEvent(new CustomEvent(name,{detail}));
 const dialog=$('dialog'),submit=$('submit');
 state.dirty=true;fire('draft-chain-open');await tick();
 assert.deepEqual([saves,dialog.open,calls],[1,true,[['/api/scenes/s2/draft-chain/preview']]]);
-assert.deepEqual([$('title').textContent,$('scene').textContent,submit.textContent,submit.disabled],['Чернетка з вичиткою','2. <i>Друга</i>','Почати',false]);
+assert.deepEqual([$('title').textContent,$('scene').textContent,submit.textContent,submit.disabled],['Чернетка з вичиткою','Сцена 2: <i>Друга</i>','Почати',false]);
 assert.equal($('lines').children.at(-1).textContent,t('fact_run.ui.irreversible'));
 // A plan that changed is shown again, and only the plan shown is agreed to.
 calls.length=0;next={...plan,plan_fingerprint:'c'.repeat(64)};
@@ -104,7 +104,7 @@ state.workspaceRun=null;$('cancel').click();
 // The rest of a stopped chain, of a scene that need not be open.
 calls.length=0;next=rest;state.scene=scenes[0];
 fire('draft-chain-continue',{id:'r3',request:{scene_id:'s2'}});await tick();
-assert.deepEqual([$('title').textContent,$('scene').textContent,submit.textContent],['Продовжити вичитку','2. <i>Друга</i>','Продовжити']);
+assert.deepEqual([$('title').textContent,$('scene').textContent,submit.textContent],['Продовжити вичитку','Сцена 2: <i>Друга</i>','Продовжити']);
 submit.click();await tick();
 assert.deepEqual(calls,[['/api/runs/r3/draft-chain/preview'],['/api/runs/r3/draft-chain/continue',{plan_fingerprint:'b'.repeat(64)}]]);
 assert.deepEqual([started,notices],[['r1','r1'],[]]);

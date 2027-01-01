@@ -39,7 +39,7 @@ test('one action leads to the finished draft',async({page,request})=>{
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page)).toHaveAccessibleName('Чернетка з вичиткою');
-  await expect(page.locator('#draft-chain-scene')).toHaveText('1. Ліхтарі');
+  await expect(page.locator('#draft-chain-scene')).toHaveText('Сцена 1: Ліхтарі');
   const lines=page.locator('#draft-chain-lines p');
   await expect(lines.nth(0)).toHaveText('1. Белетрист пише чернетку: local / chain-writer');
   await expect(lines.nth(3)).toHaveText('4. Белетрист переписує за зауваженнями, усі зміни приймаються в чернетку: local / chain-writer');

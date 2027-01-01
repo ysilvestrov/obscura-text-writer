@@ -95,7 +95,7 @@ export function installDraftChain({api,json,notice,document,state}){
     sceneId=scene;run=stopped;requestId=crypto.randomUUID();
     uiText(title,'textContent',()=>t(stopped?'draft_chain.ui.continue':'draft_chain.ui.title'));
     uiText(submit,'textContent',()=>t(stopped?'m_a50d268827d2':'draft_chain.ui.start'));
-    uiText(subject,'textContent',()=>{const shown=(state.view?.scenes||[]).find(item=>item.id===scene);return shown?`${shown.position+1}. ${shown.title}`:''});
+    uiText(subject,'textContent',()=>{const shown=(state.view?.scenes||[]).find(item=>item.id===scene);return shown?t('m_90d9f38d6edc',{p0:shown.position+1,p1:shown.title}):''});
     dialog.showModal();
     void load();
   }
