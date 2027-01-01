@@ -6,6 +6,7 @@ Premise: [What the story is about and what changes for the main character.]
 How to use this template:
 - Replace the examples and the text in square brackets with your own; add as many scenes as you need.
 - Keep headings in the form “Scene N: Title”. Numbers follow the reading order.
+- A book can be divided into parts. Before the first scene of each part, put the heading “# Part 1: Title” on its own line: one hash sign, one level above the scene headings (“##”). A part heading with two hash signs would become a separate empty scene. In the Microsoft Store build, parts work only in the trial book; do not add such headings to other books there.
 - In the “Location:” line, separate places with commas and nest a place with “/”, from wider to narrower: “House / Kitchen, Garden / Gazebo”. Write a place the same way every time: the app finds the location card and its entries by this path.
 - In the “Characters:” (or “Participants:”) line, list names separated by commas, exactly as in the headings of the characters file. Leave the line empty for a scene without characters.
 - Day 1 is the starting point you choose. When a scene crosses midnight, give the new day in “End”. A calendar date can replace the day number: “14.11.2025, 16:00” or “2025-11-14, 16:00”; the hour is optional.

@@ -38,6 +38,25 @@ def test_downloadable_templates_import_with_cast_and_overnight_timing(tmp_path):
         assert 'href="/static/templates/characters.md" download="obscura-characters.md"' in page
 
 
+@pytest.mark.req('BOOK-STRUCTURE')
+@pytest.mark.parametrize('name,language,heading,first_scene,part,titles',[
+    ('story-plan.md','uk','# Частина 1: Назва','## Сцена 1: Зустріч','Назва',['Зустріч','Нічна розмова']),
+    ('story-plan-en.md','en','# Part 1: Title','## Scene 1: The meeting','Title',['The meeting','A night conversation'])])
+def test_the_part_heading_the_plan_template_explains_makes_a_part(tmp_path,name,language,heading,first_scene,part,titles):
+    from storygen.book.structure import effective_structure
+    from storygen.storage.repository import Repository
+    text=files('storygen.web').joinpath('static','templates',name).read_text('utf8')
+    assert text.count(heading)==1  # named in the instructions; the examples themselves have no parts
+    assert text.count('\n'+first_scene+'\n')==1
+    repo=Repository(tmp_path)
+    story=repo.create_story(StoryCreate(title='Частини',language=language))
+    plan=text.replace('\n'+first_scene+'\n','\n'+heading+'\n\n'+first_scene+'\n')
+    import_sources(repo,story.id,[SourceFile(name=name,kind='source_plan',raw=plan.encode('utf8'))])
+    scenes=repo.list_scenes(story.id)
+    assert [s.title for s in scenes]==titles
+    assert [p.title for p in effective_structure(repo.get_story(story.id),scenes).parts]==[part]
+
+
 def test_characters_template_marks_protagonist_and_explains_acquaintances(tmp_path):
     from storygen.characters.acquaintance import known_names_line, protagonist
     from storygen.storage.repository import Repository
