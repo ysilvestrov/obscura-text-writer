@@ -56,7 +56,8 @@ globalThis.addEventListener?.('resize',()=>{const active=document.querySelector(
 // UI-APP-DIALOGS-S02: an action refused after the author's intent says why.
 const refuse=reason=>notice(msg(reason),'warning');
 // `chosen`: the author picked the tab; a programmatic show is no choice that would silence an earlier action.
-async function show(mode,onlyIfChanged=false,chosen=false){
+// `by`: {opener} when the choice also asks for the caret in the draft (WORKSPACE-TRANSITION-S06).
+async function show(mode,onlyIfChanged=false,chosen=false,by=null){
   if(state.saving)throw new Error(t("m_cbac60d6d919"));
   const before=captureState(state),asked=state.dirty||!!state.coreReview?.dirty();
   if(!await confirmUnsaved(state,confirmDialog,t("m_768dad0572f4"),{refuse:()=>refusalReason(state,before,{unsaved:'agreed'}),notice}))return;
@@ -64,7 +65,7 @@ async function show(mode,onlyIfChanged=false,chosen=false){
   // WORKSPACE-TRANSITION: a reload of the material already in a current buffer (story-refreshed, UI-002-S02) stays
   // quiet: no «Завантаження…», and typing during the read wins. Any other choice goes through the transition, which
   // loads the material and sets the label and the save state on success.
-  if(mode!==state.mode||state.bufferOrigin!=='current'){discardCoreDraft(state);return void await openMaterial(state.scene,mode)}
+  if(mode!==state.mode||state.bufferOrigin!=='current'){discardCoreDraft(state);return void await openMaterial(state.scene,mode,by)}
   // #105: the brief loader may already have put a newer scene into the buffer than the loaded view holds.
   let scene=newerScene(state.view.scenes.find(s=>s.id===state.scene.id),state.scene);
   const captured=captureState(state);
@@ -85,7 +86,9 @@ document.querySelector('#mode-tabs').addEventListener('keydown',async event=>{
   const buttons=[...document.querySelectorAll('#mode-tabs button')],index=buttons.indexOf(event.target);
   if(index<0)return;event.preventDefault();
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
-  try{await show(buttons[next].dataset.mode,false,true);if(state.mode===buttons[next].dataset.mode)document.querySelector(`#mode-tabs [data-mode="${state.mode}"]`)?.focus?.()}
+  // The author may have gone to another field while the material loaded: the tab takes the focus only from the tabs.
+  const onTabs=()=>{const node=document.activeElement;return !node||node===document.body||!!node.closest?.('#mode-tabs')};
+  try{await show(buttons[next].dataset.mode,false,true);if(state.mode===buttons[next].dataset.mode&&onTabs())document.querySelector(`#mode-tabs [data-mode="${state.mode}"]`)?.focus?.()}
   catch(error){notice(error.message,'error')}
 });
 registerWorkspaceCommand('save-material',async()=>{
@@ -100,7 +103,7 @@ async function render(){
   if(!state.scene)return;
   closeAcceptancePreview();
   const tabs=document.querySelector('#mode-tabs');tabs.replaceChildren();
-  for(const [mode,label] of labelEntries(labels)){const button=document.createElement('button');button.className='secondary';button.dataset.mode=mode;button.dataset.label=label;uiText(button,"textContent",()=>(label));button.setAttribute('role','tab');button.onclick=()=>show(mode,false,true).catch(e=>notice(e.message,'error'));tabs.append(button)}
+  for(const [mode,label] of labelEntries(labels)){const button=document.createElement('button');button.className='secondary';button.dataset.mode=mode;button.dataset.label=label;uiText(button,"textContent",()=>(label));button.setAttribute('role','tab');button.onclick=()=>show(mode,false,true,{opener:button}).catch(e=>notice(e.message,'error'));tabs.append(button)}
   updateTabs();
   const store=await storeEdition;
   const sceneId=state.scene.id,data=await api('/api/scenes/'+sceneId+'/versions');

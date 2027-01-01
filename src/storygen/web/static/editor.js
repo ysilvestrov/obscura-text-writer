@@ -14,6 +14,7 @@ import {captureState,countChoice,refusalReason} from './action-refusal.js';
 import {offerImportInvalidation} from './link-invalidation.js';
 import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl,sceneSwitchMaterial} from './workspace-position.js';
 import {openMaterial,markSaveState} from './workspace-transition.js';
+import {draftCaret} from './draft-caret.js';
 import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
 import {externalNotice,adoptsScene,ghostOpen} from './scene-sync.js';
 import {groupScenes,sceneMarks} from './book-structure.js';
@@ -48,6 +49,7 @@ function renderOrigin(ref){renderOriginInto(document.querySelector('#workspace-o
 export function loadBuffer(scene,mode,text,origin='current',ref=null){
   // WORKSPACE-TRANSITION: any other write into the buffer cancels an unfinished transition.
   state.loading=null;state.loadFailed=null;
+  if(textEditor.hasFocus())draftCaret.hold();  // the write builds the editor anew
   textEditor.write(text,{material:mode,content_format:ref?.content_format||'plain',version_id:ref?.id,source_ref:ref});
   state.scene=scene;state.mode=mode;state.dirty=false;state.externalChange=false;state.bufferEpoch++;
   if(origin==='current'&&['plan','brief','draft','review','prose','memory'].includes(mode)){
@@ -59,6 +61,7 @@ export function loadBuffer(scene,mode,text,origin='current',ref=null){
   textEditor.readOnly(origin==='history'||['review','blueprint'].includes(mode));
   uiText(document.querySelector('#save-state'),"textContent",()=>(t("m_4fc1598084c2")));
   saveButton.disabled=['history','blueprint','review'].includes(mode);changed();
+  if(authorComments)draftCaret.settle();
 }
 
 export async function saveBuffer(send){
@@ -127,12 +130,12 @@ async function loadView(options){
     const scene=row.scene;
     const button=document.createElement('button');button.className='scene-item'+(state.scene?.id===scene.id?' active':'');uiText(button,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));
     button.setAttribute('aria-current',state.scene?.id===scene.id?'true':'false');
-    const small=document.createElement('small');uiText(small,"textContent",()=>[sceneStatus(scene,state.view.material_status).label,...sceneMarks(row).map(key=>t(key))].join(' · '));button.append(small);button.onclick=()=>chooseScene(scene).catch(error=>notice(error.message,'error'));list.append(button);
+    const small=document.createElement('small');uiText(small,"textContent",()=>[sceneStatus(scene,state.view.material_status).label,...sceneMarks(row).map(key=>t(key))].join(' · '));button.append(small);button.onclick=()=>chooseScene(scene,{opener:button}).catch(error=>notice(error.message,'error'));list.append(button);
   }
   // WORKSPACE-TRANSITION: the page opens the scene and material it remembers in one transition, never the plan first.
   // Only the first open restores the material; a later fallback (the open scene went to the trash) opens the plan.
   // The first open counts once its scene is set: until then a second refresh (a finished run) joins it (#592).
-  if(!state.scene&&state.view.scenes.length){const position=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);const material=positionRestored?'plan':position.material;await selectScene(position.scene,{material})}
+  if(!state.scene&&state.view.scenes.length){const position=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);const material=positionRestored?'plan':position.material;await selectScene(position.scene,{material,by:positionRestored?null:{opener:null}})}
   renderImportJournal(document.querySelector('#import-journal')||document.querySelector('#context-content'),state.view.source_files||[],state.view.active_sources||{});
   const importer=document.querySelector('.importer');if(importer&&!importer.dataset.userOpened)importer.open=!(state.view.source_files?.length||state.view.sources?.length)&&state.view.scenes.length===0;
   document.dispatchEvent(new CustomEvent('story-refreshed'));
@@ -140,7 +143,7 @@ async function loadView(options){
 
 // WORKSPACE-TRANSITION: one unsaved-text question, then one transition to the scene and material. Programmatic
 // callers open the plan; resolves true once the material is in the editor.
-export async function selectScene(scene,{material='plan'}={}){
+export async function selectScene(scene,{material='plan',by=null}={}){
   if(state.saving){notice(msg("m_cbac60d6d919"));return false}
   const captured=captureState(state);
   if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e"),{refuse:()=>refusalReason(state,captured,{unsaved:'agreed'}),notice}))return false;
@@ -150,12 +153,12 @@ export async function selectScene(scene,{material='plan'}={}){
   const picker=document.querySelector('#scene-select-mobile');if(picker)picker.value=scene.id;
   // Before the transition announces scene-selected: listeners place row actions next to the active row (#104).
   for(const button of document.querySelectorAll('.scene-item')){const active=button.textContent.startsWith((scene.position+1)+'.');button.classList.toggle('active',active);button.setAttribute('aria-current',active?'true':'false')}
-  return openMaterial(scene,material);
+  return openMaterial(scene,material,by);
 }
 // The author's own choice in the scene list: the same tab when the scene has it, else the furthest filled one.
 // A history buffer holds the material its version kind maps to (viewVersion), so state.mode names it there too.
-export function chooseScene(scene){
-  return selectScene(scene,{material:sceneSwitchMaterial(state.scene?state.mode:null,scene)});
+export function chooseScene(scene,by=null){
+  return selectScene(scene,{material:sceneSwitchMaterial(state.scene?state.mode:null,scene),by});
 }
 
 textEditor.onInput(()=>{state.dirty=textEditor.isDirty()||!!authorComments?.isDirty();state.bufferEpoch++;uiText(document.querySelector('#save-state'),"textContent",()=>(state.dirty?t("m_ee929a68273c"):t("m_4fc1598084c2")));changed()});
