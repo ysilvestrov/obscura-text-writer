@@ -87,7 +87,7 @@
 #characters-page .character-entry textarea { flex: 1; min-height: 112px; margin-top: 6px; field-sizing: content; resize: vertical; font: 15px/1.6 var(--font-body); }
 #characters-page .character-side { display: flex; flex-direction: column; min-width: 0; padding-left: 28px; border-left: 1px solid var(--border-color); }
 #characters-page .character-side small { color: var(--text-secondary); }
-#characters-page .character-side small + label { margin-top: 16px; }
+#characters-page .character-side small:not([hidden]) + label { margin-top: 16px; }
 #characters-page .character-side .actions { flex-direction: column; align-items: flex-start; gap: 4px; margin: auto 0 0; padding-top: 8px; }
 #characters-page .character-side .quiet { margin-left: -12px; }
 #characters-page .character-since { margin-top: 20px; }
