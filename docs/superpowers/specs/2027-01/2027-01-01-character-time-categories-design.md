@@ -1,7 +1,7 @@
 # Три категорії відомостей персонажа: позачасові, на початок книги, на початок сцени
 
 Дата: 2027-01-01
-Статус: чекає на затвердження
+Статус: затверджено 2027-01-01
 Spec-review: codex/gpt-6.1-sol @ 227f8b0 (author: claude) — 2 findings: 2 fixed, 0 rejected
 
 Issue: [#695](https://github.com/ysilvestrov/obscura-text-writer/issues/695). Рядок `PLAN.md`: O-28.
