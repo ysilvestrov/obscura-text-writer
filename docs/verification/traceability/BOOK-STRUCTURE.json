@@ -57,6 +57,7 @@
       "tests": [
         "tests/authoring/test_import_book_structure.py::test_split_book_plan_finds_parts_and_arc_lines",
         "tests/authoring/test_import_book_structure.py::test_import_creates_parts_arcs_and_clean_plans",
+        "tests/web/test_author_templates.py::test_the_part_heading_the_plan_template_explains_makes_a_part",
         "tests/authoring/test_import_book_structure.py::test_additive_import_continues_the_last_part_by_title",
         "tests/authoring/test_import_book_structure.py::test_flat_book_with_scenes_gets_them_in_the_first_part",
         "tests/authoring/test_import_book_structure.py::test_plan_without_markers_keeps_implicit_structure",
