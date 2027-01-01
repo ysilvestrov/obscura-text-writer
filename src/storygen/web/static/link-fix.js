@@ -25,7 +25,7 @@ export function fixLines(plan,link,{hasDraft=false}={}){
     say('link_fix.ui.prose_waits');
   }
   for(const warning of plan.warnings||[])lines.push(()=>diagnostic(warning));
-  lines.push(()=>callsAndCostText(plan.calls,{...cost,typical_usd:null},freeRun(cost,[plan.model])));
+  lines.push(()=>callsAndCostText(plan.calls,cost,freeRun(cost,[plan.model])));
   say('fact_run.ui.irreversible');
   return lines;
 }

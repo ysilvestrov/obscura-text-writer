@@ -72,7 +72,7 @@ def test_the_plan_of_the_brief_has_no_places_and_the_price_of_its_stage(tmp_path
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
         'ready': True, 'reason': None, 'model': {'provider': 'local', 'model': 'lit'}, 'warnings': [],
-        'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}, 'calls': 2,
+        'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, 'calls': 2,
         'items': [{'index': 0, **DATE, 'place': None}, {'index': 1, **LETTER, 'place': None}]}
 
 

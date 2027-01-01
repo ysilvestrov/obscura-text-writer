@@ -12,6 +12,7 @@ leaves it `interrupted`, and a failed call is repeated only on the author's expl
 from ..providers.cloud import CLOUD_PROVIDERS
 import hashlib
 import json
+from collections import Counter
 
 from pydantic import ValidationError
 
@@ -154,7 +155,7 @@ def readiness(repo, request, view=None, resume=False) -> dict:
         # An upper bound: an earlier discrepancy or unavailable link stops the run before the later links are called.
         result['calls'] = len(called)
         # Design §9: priced before the refusals below, so a run refused for its limit still shows what it may cost.
-        result['cost'] = upper_bound(repo, settings, result['calls'])
+        result['cost'] = upper_bound(repo, settings, result['calls'], Counter(LINK_STAGE[link] for _, link in called))
         if called:
             # PROMPT-CONTRACT: the prompts of the stages this run may call; context build checks again before each call.
             for stage in dict.fromkeys(LINK_STAGE[link] for _, link in called):

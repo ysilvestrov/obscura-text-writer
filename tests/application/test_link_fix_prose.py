@@ -83,7 +83,7 @@ def test_the_plan_names_the_findings_and_their_places(tmp_path):
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
         'ready': True, 'reason': None, 'model': {'provider': 'local', 'model': 'lit'}, 'warnings': [],
-        'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None},
+        'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None},
         'items': [{'index': 0, **WRONG, 'place': 'comment'}, {'index': 1, **LACKS, 'place': 'general'}],
         'calls': 1, 'copies_prose': True, 'draft_newer': False, 'kept_comments': 0, 'kept_general': '', 'lost_comments': []}
 

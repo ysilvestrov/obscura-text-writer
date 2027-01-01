@@ -87,7 +87,8 @@ def test_cost_upper_bound_with_tariff(tmp_path):
     result = memory_cost(repo, role, [100, 2000])
     # Per call: 1000 * 4 + 256 input tokens at $1/M and 1000 output tokens at $2/M ($0.006256), whatever the prose length;
     # two calls per scene, the memory stage and its possible automatic retry (stage auto-retry spec §3).
-    assert result == {'per_call_usd': '0.0063', 'total_usd': '0.0251', 'calls': 4, 'reason': None}
+    # The typical sum: one call per scene of 8500 + 1000 tokens, $0.0105 each; a cent more would pass the bound.
+    assert result == {'per_call_usd': '0.0063', 'total_usd': '0.0251', 'typical_usd': '0.0210', 'calls': 4, 'reason': None}
 
 
 def test_cost_bound_covers_a_long_custom_prompt(tmp_path):
@@ -129,7 +130,7 @@ def test_cost_unknown_without_tariff_does_not_block(tmp_path):
     set_limit(repo, 'story:' + story.id, '10', 0)
     result = preview(repo, rebuild(story, scenes[0]))
     assert result['ready'] is True, result['reason']
-    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': NO_PRICE}
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': NO_PRICE}
     assert len(result['plan_fingerprint']) == 64
 
 
@@ -144,10 +145,10 @@ def test_cost_shown_even_when_the_budget_refuses(tmp_path):
 def test_cost_local_provider_is_unknown(tmp_path):
     repo, story, scenes = written_book(tmp_path, ['Перша.', 'Друга.'])
     assert memory_cost(repo, RoleSettings(provider=ProviderSettings(model='memory')), [10, 20]) == \
-        {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
+        {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': None}
     result = preview(repo, rebuild(story, scenes[0]))
     assert result['ready'] is True, result['reason']
-    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': None}
 
 
 def paragraphs(chars):
@@ -593,12 +594,12 @@ def test_rebuild_of_three_scenes_bounds_a_retry_of_each_memory_call(tmp_path):
 def test_memory_cost_prices_a_retry_of_each_scene(tmp_path):
     repo = Repository(tmp_path)
     tariff(repo)
-    # 1000 * 4 + 256 input tokens at $1/M and 1000 output tokens at $2/M: $0.006256 a call, six calls for three scenes.
+    # 1000 * 4 + 256 input tokens at $1/M and 1000 output tokens at $2/M: $0.006256 a call, six calls for three scenes; typically three of $0.0105.
     assert memory_cost(repo, cloud_role(), [10, 20, 30]) == \
-        {'per_call_usd': '0.0063', 'total_usd': '0.0376', 'calls': 6, 'reason': None}
+        {'per_call_usd': '0.0063', 'total_usd': '0.0376', 'typical_usd': '0.0315', 'calls': 6, 'reason': None}
 
 
 def test_memory_cost_of_no_scene_is_zero_calls(tmp_path):
     repo = Repository(tmp_path)
     tariff(repo)
-    assert memory_cost(repo, cloud_role(), []) == {'per_call_usd': None, 'total_usd': '0.0000', 'calls': 0, 'reason': None}
+    assert memory_cost(repo, cloud_role(), []) == {'per_call_usd': None, 'total_usd': '0.0000', 'typical_usd': None, 'calls': 0, 'reason': None}

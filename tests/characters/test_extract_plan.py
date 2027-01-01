@@ -11,7 +11,7 @@ from storygen.characters.extract_plan import (
     EXTRACT_PLAN_CHANGED, EXTRACT_RUNNING, NO_FINISHED_PROSE, NO_PROSE, PENDING_PROPOSAL, extract_plan)
 from storygen.characters.extract import SKIP_INPUT_LIMIT
 from storygen.domain import RevisionConflict
-from storygen.generation.audit_cost import upper_bound
+from storygen.generation.audit_cost import agreed_cost, upper_bound
 from storygen.generation.dependencies import save_manual_prose
 from storygen.generation.extract_context import NO_MEMORY_ROLE, resolve_extractor
 from storygen.generation.readiness import pending_preview, preview
@@ -45,7 +45,8 @@ def test_preview_counts_groups_calls_cost(tmp_path):
     assert plan['ready'] is True, plan['reason']
     assert plan['groups'] == [[s.id] for s in scenes]  # 600 + 600 words exceed the 1000 words budget
     assert (plan['scenes_count'], plan['calls_bound'], plan['skipped']) == (3, 8, [])
-    assert plan['cost'] == upper_bound(repo, resolve_extractor(get_role_settings(repo, story.id)), 8)
+    # typically three groups of 12000 tokens in and 490 out: 3 * 0.01298 = 0.03894
+    assert plan['cost'] == {**upper_bound(repo, resolve_extractor(get_role_settings(repo, story.id)), 8), 'typical_usd': '0.04'}
     assert plan['cost']['total_usd'] is not None and len(plan['plan_fingerprint']) == 64
     assert extract_plan(repo, story.id, 5000)['groups'] == [[s.id for s in scenes]]
     assert (plan['cards_count'], plan['has_protagonist'], plan['pending_proposal']) == (0, False, False)
@@ -231,7 +232,7 @@ def test_resume_preview_prices_what_is_left_of_the_bound(tmp_path):
     run = reading_run(repo, story, calls=3, bound=20, per_call_usd='0.5000')
     seen = pending_preview(repo, run)
     assert seen['calls'] == 17
-    assert seen['cost'] == {'per_call_usd': '0.5000', 'total_usd': '8.5000', 'reason': None}
+    assert agreed_cost(seen['cost']) == {'per_call_usd': '0.5000', 'total_usd': '8.5000', 'reason': None}
     assert pending_preview(repo, reading_run(repo, story, calls=20, bound=20, per_call_usd='0.5000'))['cost'][
         'total_usd'] == '0.0000'
 
@@ -245,7 +246,7 @@ def test_resume_preview_without_a_start_price_keeps_the_reason(tmp_path):
     assert seen['calls'] == 3 and seen['cost']['total_usd'] is None and seen['cost']['reason']
     repo, story, _ = written_book(tmp_path / 'local', [WORDS], memory_role=local_role())
     local = pending_preview(repo, reading_run(repo, story, calls=1, bound=4, per_call_usd=None))
-    assert local['calls'] == 3 and local['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+    assert local['calls'] == 3 and local['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')

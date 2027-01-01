@@ -49,13 +49,13 @@ def plan_records(repo, story_id: str, view=None) -> tuple[list[list[EntityRecord
 def entities_plan(repo, story_id: str, view=None) -> dict:
     from ..characters.extract_plan import NO_BUDGET_LIMIT, _tariff
     from ..storage.locations import cards_digest
-    from .audit_cost import CLOUD, upper_bound
+    from .audit_cost import CLOUD, agreed_cost, empty, upper_bound
     from .entities_context import NO_MEMORY_ROLE, resolve_marker
     story = repo.get_story(story_id)
     view = view if view is not None else repo.context_view(story_id)
     marker = resolve_marker(get_role_settings(repo, story_id))
     result = {'ready': False, 'reason': None, 'records_count': 0, 'groups': [], 'skipped': [], 'calls_bound': 0,
-              'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}, 'cards_count': 0, 'locations_count': 0,
+              'cost': empty(), 'cards_count': 0, 'locations_count': 0,
               'memory_ids': [], 'plan_fingerprint': None}
     if marker is None:
         result['reason'] = NO_MEMORY_ROLE
@@ -71,7 +71,7 @@ def entities_plan(repo, story_id: str, view=None) -> dict:
                   skipped=[{'claim_id': r.claim_id, 'reason': reason} for r, reason in unfit],
                   calls_bound=2 * len(groups) + 2, cards_count=len(catalogue.cards),
                   locations_count=len(catalogue.locations), memory_ids=memory_ids)
-    result['cost'] = upper_bound(repo, marker, result['calls_bound']) if groups else result['cost']
+    result['cost'] = upper_bound(repo, marker, result['calls_bound'], {'memory_entities': len(groups)}) if groups else result['cost']
     limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
     if not (catalogue.cards or catalogue.locations):
         result['reason'] = NO_CATALOGUE
@@ -94,7 +94,7 @@ def entities_plan(repo, story_id: str, view=None) -> dict:
                             'base_url': marker.provider.base_url, 'max_input_chars': marker.max_input_chars,
                             'max_output_tokens': marker.max_output_tokens, 'context_tokens': marker.context_tokens},
                'tariff': _tariff(repo, marker), 'budget_limit_nanos': limit, 'calls_bound': result['calls_bound'],
-               'cost': result['cost']}
+               'cost': agreed_cost(result['cost'])}
     result['plan_fingerprint'] = hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).hexdigest()
     return result

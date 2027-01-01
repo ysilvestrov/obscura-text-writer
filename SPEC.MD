@@ -44,6 +44,7 @@ Storygen автоматизує створення українського оп
 - [DIRECT-PROVIDERS — Прямі провайдери Anthropic та OpenAI](docs/spec-sections/DIRECT-PROVIDERS.md)
 - [BUDGET-001 — Явні ліміти й резерв виклику](docs/spec-sections/BUDGET-001.md)
 - [CALLS-AND-COSTS — Кількість викликів і суми на екрані](docs/spec-sections/CALLS-AND-COSTS.md)
+- [TYPICAL-COST — Орієнтовна ціна запуску](docs/spec-sections/TYPICAL-COST.md)
 - [BUDGET-002 — Достовірне завершення обліку](docs/spec-sections/BUDGET-002.md)
 - [PIPE-001 — Послідовність сцени](docs/spec-sections/PIPE-001.md)
 - [PIPE-002 — Один виконавець на каталог](docs/spec-sections/PIPE-002.md)

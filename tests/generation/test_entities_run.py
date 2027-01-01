@@ -384,7 +384,7 @@ def test_run_paused_after_its_last_group_resumes_to_its_summary(tmp_path, unansw
     assert bool(entities_plan(repo, story.id)['groups']) is unanswered
     seen = worker.run_readiness(run.id)
     assert (seen['ready'], seen['reason'], seen['calls']) == (True, None, 0)
-    assert seen['cost'] == {'per_call_usd': None, 'total_usd': usd(0), 'reason': None}
+    assert seen['cost'] == {'per_call_usd': None, 'total_usd': usd(0), 'typical_usd': None, 'reason': None}
     worker.resume(run.id)
     run = drive(worker, run.id)
     assert run.state == 'completed' and len(gateway.contexts) == 1 and summary(run)['partial'] is False

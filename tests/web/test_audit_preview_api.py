@@ -5,11 +5,12 @@ from storygen.application.settings import AppSettings
 from storygen.billing.service import set_limit
 from storygen.providers.models import ProviderSettings
 from storygen.web.app import create_app
+from storygen.generation.audit_cost import agreed_cost
 from tests.generation.test_audit_context import auditor
 from tests.generation.test_audit_cost import tariff
 from tests.generation.test_audit_verdict import unchecked_scene
 
-EMPTY_COST = {'per_call_usd': None, 'total_usd': None, 'reason': None}
+EMPTY_COST = {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
 
 
 def app_for(tmp_path):
@@ -55,7 +56,7 @@ def test_cloud_preview_carries_the_upper_bound(tmp_path):
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         body = client.post(f'/api/stories/{story.id}/audit/preview', json={'scope': 'story'}).json()
     assert body['ready'] is True, body['reason']
-    assert body['cost'] == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
+    assert agreed_cost(body['cost']) == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
 
 
 def test_preview_writes_nothing(tmp_path):

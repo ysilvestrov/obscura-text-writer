@@ -52,7 +52,7 @@ def test_preview_then_run_in_every_mode(tmp_path, mode):
     preview = shown['preview']
     assert (preview['ready'], preview['reason'], preview['scene_ids'], preview['scenes_count'], preview['calls']) == (
         True, None, [living.id, kitchen.id], 2, 4)
-    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
+    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 4, 'reason': None}
     assert preview['plan_fingerprint'] == setting_plan(repo, story.id)['plan_fingerprint']
     assert preview['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
     started = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'place_setting', 'confirm': True,

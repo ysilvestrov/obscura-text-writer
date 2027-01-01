@@ -27,7 +27,7 @@ assert.deepEqual(texts(plan),['Модель ролі «Літературний 
   'Для порівняння модель прочитає попередніх сцен: 2.','Найдавніших сцен, які не вміщуються в ліміти ролі: 2. Замість них модель отримає пам’ять, якщо вона є.',
   'Зауваги стануть коментарями чернетки. Для них буде створено чернетку з тексту прози; сама проза не зміниться.',
   'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.',WAIT,
-  'Викликів не більше 2, верхня межа ціни $0.1800, орієнтовно $0.0600.',RETRY,t('fact_run.ui.irreversible')]);
+  'Викликів не більше 2. Орієнтовно $0.0600, не більше $0.1800.',RETRY,t('fact_run.ui.irreversible')]);
 assert.deepEqual(texts(draftPlan).slice(1,4),['Буде прочитано чернетку сцени.','Зауваги стануть коментарями чернетки. Її текст не зміниться.',
   'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.']);
 assert.equal(texts(plan,true)[5],'Теперішня чернетка лишиться в історії версій.');
@@ -89,7 +89,7 @@ const failed={state:'failed',request:{mode:'literary'},checkpoint:{phase:'readin
 assert.equal(controlReason('cancel',failed),'');assert.equal(controlReason('repeat',failed),'');
 assert.notEqual(controlReason('repeat',{...failed,state:'cancelled',checkpoint:{phase:'done'}}),'');
 const consent=confirmationText({...plan,roles:{literary:plan.model},evaluator:null,warnings:[]});
-assert.equal(consent,'Викликів не більше 2, верхня межа ціни $0.1800.\nЛітературний редактор: openrouter / z/glm\nПродовжити запуск?');
+assert.equal(consent,'Викликів не більше 2. Орієнтовно $0.0600, не більше $0.1800.\nЛітературний редактор: openrouter / z/glm\nПродовжити запуск?');
 
 // The dialog.
 const previews=[],runs=[];let next=plan,previewError=null,runError=null,hold=null,refreshed=0;
@@ -174,7 +174,7 @@ assert.deepEqual(texts(bookPlan,false,BOOK),['Модель ролі «Літер
   'Зауваги стануть коментарями чернеток. Де проза новіша за чернетку, буде створено чернетку з тексту прози; сама проза не зміниться.',
   'Зауваги попередніх перевірок цих сцен, яких ви не змінювали, буде замінено.',
   'Не редагуйте сцен, доки триває перевірка: змінену сцену буде пропущено, а незбережений текст сцени, яка тим часом отримала зауваги, доведеться скопіювати й відкрити чернетку знову.',
-  'Викликів не більше 4, верхня межа ціни $0.1800, орієнтовно $0.0600.',RETRY,t('fact_run.ui.irreversible')]);
+  'Викликів не більше 4. Орієнтовно $0.0600, не більше $0.1800.',RETRY,t('fact_run.ui.irreversible')]);
 const once=texts({...bookPlan,calls:2,reading:'book',skipped:[],scenes:bookPlan.scenes.map(row=>({...row,dropped:0}))},false,BOOK);
 assert.deepEqual([once[1],once[3]],['Сцен буде перевірено: 2, усі — одним викликом.','Зауваги попереднього прочитання всієї книги, яких ви не змінювали, буде замінено; зауваги «По сценах» лишаться.']);
 // A book by scenes counts the scenes without the earlier books; one reading of the whole book has them or not.

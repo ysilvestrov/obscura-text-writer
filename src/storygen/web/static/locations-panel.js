@@ -4,7 +4,7 @@
 // the author merges look-alikes, splits them back, hides a suggestion, adds, edits and deletes the setting entries of a
 // card for the planner and the writer (LOCATION-ENTRIES), removes a place a model gave a scene (R-51) and glues a name the
 // parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save keeps the typed entry.
-import {callCount,moneyValue,settingSummary} from './amounts.js';
+import {callCount,settingCost,settingSummary} from './amounts.js';
 import {t,msg,uiText,uiAttr,diagnostic,formatDay,getLocale} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
@@ -665,10 +665,6 @@ function syncSetting(){
   }
   setting.section.hidden=!settingRun&&jobs.every(each=>each.open.hidden);
   for(const again of page.querySelectorAll('.location-reread button'))again.disabled=busy||!!settingRun;
-}
-function settingCost(cost){
-  if(moneyValue(cost?.total_usd)!==null)return t('locations.setting.cost_total',{p0:cost.total_usd});
-  return cost?.reason?t('locations.setting.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('locations.setting.cost_unknown');
 }
 function syncSettingDialog(){
   setting.submit.disabled=planLoading||starting||!plan||!plan.ready;

@@ -21,7 +21,7 @@ import {authorMode} from './workspace-state.js';
 const PROSE_OPERATIONS=new Set(['draft','edit_loop','scene','remaining']);
 import {assertReadyDispatch} from './workspace-state.js';
 import {draftVariant} from './draft-variant.js';
-import {operationReason,confirmationText,continuationText,runKind,controlReason,materialReason,editorLoopOperation,auditResumeReason,auditFinishable} from './run-readiness.js';
+import {operationReason,withoutTypical,confirmationText,continuationText,runKind,controlReason,materialReason,editorLoopOperation,auditResumeReason,auditFinishable} from './run-readiness.js';
 // STORE-FOOTER: the Store page has no extra actions; their buttons then live in a detached node.
 const controls=document.querySelector('#generation-controls')||document.createElement('div'),status=document.querySelector('#run-status'),live=document.querySelector('#live-text');
 // R20-WORKSPACE: «Текст, що пише модель» opens while a stage runs and closes once its text is in.
@@ -386,20 +386,20 @@ const pauseLabel=document.createElement('label');uiHTML(pauseLabel,"<input id=\"
 button(liveLabel(()=>(t("m_03498e395a43"))),async()=>{if(active)draw(await api(`/api/runs/${active.id}/pause`,json('POST',{})))},null,'pause');
 button(liveLabel(()=>(t("m_8b4c2025378a"))),async()=>{if(!active)return;const run=await api(`/api/runs/${active.id}/cancel`,json('POST',{}));/* DRAFT-CHAIN: the server stops the run the chain is at, maybe a later one */if(run.request?.draft_chain)await follow(run);else draw(run)},null,'cancel');cancelItem=actions.at(-1);
 const resumeRun=repeat=>holdingPending(()=>resumeRunHeld(repeat));
-async function resumeRunHeld(repeat){if(!active)return;const runId=active.id;await loadPending();const reason=operationReason(state,pendingReadiness,'resume')||auditResumeReason(pendingReadiness);if(reason)throw new Error(reason);const consent=()=>factConfirmationText(pendingReadiness)??confirmationText(pendingReadiness),shown=consent(),finish=!repeat&&auditFinishable(pendingReadiness);/* nothing left to check: no call and no cost, so no consent */if(!finish&&!await confirmDialog((repeat?t("m_f126caaa8d97"):'')+shown))return;/* WORKSPACE-TRANSITION §4: the run and its consent are what the author confirmed; the buffer may move behind the dialog (a change made elsewhere), and every refusal after «Підтвердити» is said aloud */if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}await loadPending();if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}const after=operationReason(state,pendingReadiness,'resume');if(after){notice(after,'warning');return}if(consent()!==shown){notice(msg('run.preview_changed'),'warning');return}await follow(await api(`/api/runs/${runId}/resume`,json('POST',{repeat_interrupted:repeat})),{reveal:true})}
+async function resumeRunHeld(repeat){if(!active)return;const runId=active.id;await loadPending();const reason=operationReason(state,pendingReadiness,'resume')||auditResumeReason(pendingReadiness);if(reason)throw new Error(reason);const consent=operation=>factConfirmationText(operation)??confirmationText(operation),shown=consent(pendingReadiness),agreed=consent(withoutTypical(pendingReadiness)),finish=!repeat&&auditFinishable(pendingReadiness);/* nothing left to check: no call and no cost, so no consent */if(!finish&&!await confirmDialog((repeat?t("m_f126caaa8d97"):'')+shown))return;/* WORKSPACE-TRANSITION §4: the run and its consent are what the author confirmed; the buffer may move behind the dialog (a change made elsewhere), and every refusal after «Підтвердити» is said aloud */if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}await loadPending();if(active?.id!==runId){notice(msg('run.preview_changed'),'warning');return}const after=operationReason(state,pendingReadiness,'resume');if(after){notice(after,'warning');return}if(consent(withoutTypical(pendingReadiness))!==agreed){notice(msg('run.preview_changed'),'warning');return}await follow(await api(`/api/runs/${runId}/resume`,json('POST',{repeat_interrupted:repeat})),{reveal:true})}
 button(liveLabel(()=>(t("m_387c0a3209b9"))),()=>holdingPending(async()=>{
   await loadPending();
   const reason=operationReason(state,{ready:!!continuation,reason:t("m_46e01b57161e")},'accepted');if(reason)throw new Error(reason);
   const runId=active.id,body=continuation;
-  const shown=continuationText(pendingReadiness);
-  if(!await confirmDialog(shown))return;
+  const agreed=continuationText(withoutTypical(pendingReadiness));
+  if(!await confirmDialog(continuationText(pendingReadiness)))return;
   // WORKSPACE-TRANSITION §4: as in resumeRun, the buffer is not compared; every refusal after «Підтвердити» is said aloud.
   const changed=()=>active?.id!==runId||JSON.stringify(continuation)!==JSON.stringify(body);
   if(changed()){notice(msg('run.preview_changed'),'warning');return}
   await loadPending();
   if(changed()){notice(msg('run.preview_changed'),'warning');return}
   const after=operationReason(state,{ready:!!continuation},'accepted');if(after){notice(after,'warning');return}
-  if(continuationText(pendingReadiness)!==shown){notice(msg('run.preview_changed'),'warning');return}
+  if(continuationText(withoutTypical(pendingReadiness))!==agreed){notice(msg('run.preview_changed'),'warning');return}
   await follow(await api(`/api/runs/${runId}/continue-after-acceptance`,json('POST',body)),{reveal:true});
 }),null,'accepted');
 button(liveLabel(()=>(t("m_a50d268827d2"))),()=>resumeRun(false),null,'resume');

@@ -168,8 +168,9 @@ def readiness(repo,request,run=None,view=None,blocked_scene=None):
             result['warnings'].append('Джерело: чернетка.' if ref.id==scene.heads.get('draft') else 'Джерело: поточна проза.')
         context(reader,scene_id(run) if run else request.scene_id,settings,version_id,memory_approval=approval)
         from .audit_cost import plan_bound,role_calls
+        from .typical_cost import expected_passes
         from ..characters.extract_plan import NO_BUDGET_LIMIT
-        result['cost']=plan_bound(repo,[role_calls(settings,result['calls'])])  # BUDGET-001: priced before the budget refusal
+        result['cost']=plan_bound(repo,[role_calls(settings,result['calls'],stage='edit',expected=expected_passes(request.edit_pass_limit,result['calls']))])  # BUDGET-001: priced before the budget refusal
         if settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError(NO_BUDGET_LIMIT)
         result['ready']=True

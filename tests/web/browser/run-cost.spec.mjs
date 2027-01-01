@@ -126,6 +126,21 @@ test('a preview that changes behind the open dialog is said aloud and starts not
   }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
+test('a usual price that moves behind the open resume dialog does not hold the run back',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    await stoppedRun(page,request,'paused',{cost:{total_usd:'0.1209',typical_usd:'0.02'}});
+    await page.route('**/api/runs/cost-run/resume',route=>route.fulfill({status:409,json:{detail:'Synthetic refusal'}}));
+    await page.getByRole('button',{name:'Продовжити',exact:true}).click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('Орієнтовно $0.02, не більше $0.1209.');
+    await page.route('**/api/runs/cost-run/readiness',route=>route.fulfill({json:{ready:true,calls:1,roles:{memory:{provider:'synthetic-provider',model:'synthetic-memory'}},cost:{total_usd:'0.1209',typical_usd:'0.03'}}}));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
+    expect(starts).toEqual(['/api/runs/cost-run/resume']);
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
+});
+
 test('an external change behind the open resume dialog still starts the run',async({page,request})=>{
   const starts=watchStarts(page);
   try{
@@ -201,6 +216,21 @@ test('a confirmed continuation with the same price starts once',async({page,requ
   }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
+test('a usual price that moves behind the open continuation dialog does not hold the run back',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    await acceptedRun(page,request,{after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823',typical_usd:'0.02'}}});
+    await page.route('**/api/runs/accepted-run/continue-after-acceptance',route=>route.fulfill({status:409,json:{detail:'Synthetic refusal'}}));
+    await page.getByRole('button',{name:'Продовжити після прийнятого етапу'}).click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('Орієнтовно $0.02, не більше $0.0823.');
+    await page.route('**/api/runs/accepted-run/readiness',route=>route.fulfill({json:{ready:true,calls:2,roles:{},cost:{total_usd:'9.0000'},after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823',typical_usd:'0.03'}}}}));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
+    expect(starts).toEqual(['/api/runs/accepted-run/continue-after-acceptance']);
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
+});
+
 // The continuation the author consented to names the scene revision it continues from (expected_scene_revision); a
 // change made elsewhere moves that revision, so the consented continuation no longer exists and the refusal is said aloud.
 test('an external change behind the open continuation dialog is said aloud and starts nothing',async({page,request})=>{
@@ -263,6 +293,20 @@ test('an evaluator preview that changes behind the open dialog is said aloud and
     await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
     await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
     expect(starts).toEqual([]);
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
+});
+
+test('a usual price that moves behind the open evaluation dialog does not hold the evaluation back',async({page,request})=>{
+  const starts=watchStarts(page);
+  const preview=typical_usd=>route=>route.fulfill({json:{calls:1,evaluator:{provider:'local',model:'synthetic-judge'},cost:{total_usd:'0.0900',typical_usd}}});
+  try{
+    const dialog=await evaluationDialog(page,request,(page,f)=>page.route('**/evaluate/readiness*',preview('0.02')));
+    await expect(message(dialog)).toHaveText(JUDGE+'\nОрієнтовно $0.02, не більше $0.0900.');
+    await page.route('**/evaluate/readiness*',preview('0.03'));
+    await page.route('**/api/stories/*/evaluate',route=>route.fulfill({status:409,json:{detail:'Synthetic refusal'}}));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
+    expect(starts).toHaveLength(1);
   }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 

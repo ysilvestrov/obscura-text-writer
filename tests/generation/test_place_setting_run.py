@@ -18,6 +18,7 @@ from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import RunRequest
 from storygen.storage.location_setting import setting_key
+from storygen.generation.audit_cost import agreed_cost
 from tests.generation.test_location_context import drop_places, lid, setup
 from tests.memory.wire_helpers import memory_answer
 from tests.storage.test_location_setting_store import PROSE, put, rows
@@ -280,7 +281,7 @@ def test_preview_counts_place_setting_calls(tmp_path):
     # Input of every call: 80000 * 4 + 256 tokens at $1/M. Memory: 1000 output tokens at $2/M → 0.322256;
     # place_setting: 4000 output tokens → 0.328256; place_compare: 3000 → 0.326256.
     # 6 · 0.322256 + 2 · 0.328256 + 2 · 0.326256 = 3.24256, rounded up.
-    assert result['cost'] == {'per_call_usd': '0.3283', 'total_usd': '3.2426', 'calls': 10, 'reason': None}
+    assert agreed_cost(result['cost']) == {'per_call_usd': '0.3283', 'total_usd': '3.2426', 'calls': 10, 'reason': None}
     assert result['roles'] == {'memory': {'provider': 'openrouter', 'model': 'cloud-model'}}
 
 
@@ -313,8 +314,8 @@ def test_fingerprint_changes_with_place_setting_scenes_without_a_price(tmp_path)
     before = preview(repo, rebuild(story, living))
     repo.update_scene_plan(bare.id, 'Хто бере участь: Юлія\nЛокація: Ліс', repo.get_scene(bare.id).revision)
     after = preview(repo, rebuild(story, living))
-    assert (before['cost'], after['cost']) == ({'per_call_usd': None, 'total_usd': None, 'calls': 10, 'reason': None},
-                                               {'per_call_usd': None, 'total_usd': None, 'calls': 12, 'reason': None})
+    assert (before['cost'], after['cost']) == ({'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 10, 'reason': None},
+                                               {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'calls': 12, 'reason': None})
     assert after['plan_fingerprint'] != before['plan_fingerprint']
 
 

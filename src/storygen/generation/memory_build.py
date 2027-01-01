@@ -7,7 +7,8 @@ import hashlib
 import json
 import threading
 
-from .audit_cost import CHARS_TO_TOKENS, CLOUD, INPUT_OVERHEAD, NO_PRICE, current_tariff, usd
+from .audit_cost import CHARS_TO_TOKENS, CLOUD, INPUT_OVERHEAD, NO_PRICE, current_tariff, role_calls, usd
+from .typical_cost import typical_usd
 
 # The previous memory is bounded by the same share of the role's input that `memory_fits` reserves for it.
 MEMORY_PLAN_CHANGED = 'План побудови пам’яті змінився. Перегляньте його ще раз'
@@ -187,7 +188,8 @@ def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0,
     from .compare_context import PLACE_COMPARE_OUTPUT_TOKENS
     from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
     memory_calls = len(prose_chars) * MEMORY_CALLS_PER_SCENE
-    result = {'per_call_usd': None, 'total_usd': None, 'calls': memory_calls + setting_calls + compare_calls, 'reason': None}
+    result = {'per_call_usd': None, 'total_usd': None, 'typical_usd': None,
+              'calls': memory_calls + setting_calls + compare_calls, 'reason': None}
     if settings is None or settings.provider.provider not in CLOUD:
         return result
     if not result['calls']:
@@ -205,6 +207,11 @@ def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0,
         result['reason'] = NO_PRICE
         return result
     result.update(per_call_usd=usd(max(prices)), total_usd=usd(sum(prices)))
+    # TYPICAL-COST: a usual build makes no automatic retry.
+    result['typical_usd'] = typical_usd(repo, [
+        role_calls(settings, len(prose_chars), stage='memory'),
+        role_calls(settings, setting_calls, PLACE_SETTING_OUTPUT_TOKENS, stage='place_setting'),
+        role_calls(settings, compare_calls, PLACE_COMPARE_OUTPUT_TOKENS, stage='place_compare')], result['total_usd'])
     return result
 
 

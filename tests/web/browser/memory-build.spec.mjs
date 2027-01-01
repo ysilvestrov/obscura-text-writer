@@ -211,6 +211,10 @@ test('a known price shows the total; an unknown one shows its reason',async({pag
   const dialog=await openDialog(page);
   await expect(dialog.locator('#memory-build-cost')).toHaveText('Вартість: до 0.75 $ (верхня межа)');
   await dialog.locator('#memory-build-cancel').click();
+  cost={per_call_usd:'0.40',total_usd:'0.75',typical_usd:'0.04',calls:2,reason:null};
+  await openDialog(page);
+  await expect(dialog.locator('#memory-build-cost')).toHaveText('Орієнтовно $0.04, не більше $0.75.');
+  await dialog.locator('#memory-build-cancel').click();
   cost={per_call_usd:null,total_usd:null,calls:2,reason:'Немає ціни моделі'};
   await openDialog(page);
   await expect(dialog.locator('#memory-build-cost')).toHaveText('Вартість невідома: Немає ціни моделі');

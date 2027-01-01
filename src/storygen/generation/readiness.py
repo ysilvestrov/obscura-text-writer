@@ -5,6 +5,7 @@ import re
 
 from ..authoring.blueprints import get_role_settings
 from .audit_cost import PlannedCall, evaluator_calls, plan_bound, role_calls
+from .typical_cost import expected_passes
 from ..memory.journal import load_memory
 from .context import StaleMaterial, build_context, make_context
 from .pipeline import STAGES, STAGE_ROLES
@@ -26,23 +27,24 @@ def missing_role(reason):
     return rest[2:].strip()
 
 
-def planned_call(settings,stage,story,scene,count=1) -> PlannedCall:
-    """BUDGET-001: `count` calls of one planned task, as the worker makes them: the settings of the model the task is sent to.
+def planned_call(settings,stage,story,scene,count=1,expected=None) -> PlannedCall:
+    """BUDGET-001: `count` calls of one planned task (`expected` of them in a usual run, all by default), as the worker makes them: the
+    settings of the model the task is sent to.
     `settings` is the story's role settings by role name; `story` and `scene` pick the writer's model for scenes rated 0–1
     (None for the scene of `prepare`). `brief`, `draft`, `memory`, `prepare` run their stage role (`STAGE_ROLES`); `edit`
     the editor's settings of the scene (errors-only changes prompt and mode, not the priced limits); `place_setting` and
     `place_compare` the memory role with their own output limits. Raises KeyError for a role that is not configured: the caller checks roles first."""
     if stage=='place_setting':
         from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
-        return role_calls(settings['memory'],count,output_tokens=PLACE_SETTING_OUTPUT_TOKENS)
+        return role_calls(settings['memory'],count,output_tokens=PLACE_SETTING_OUTPUT_TOKENS,stage=stage,expected=expected)
     if stage=='place_compare':
         from .compare_context import PLACE_COMPARE_OUTPUT_TOKENS
-        return role_calls(settings['memory'],count,output_tokens=PLACE_COMPARE_OUTPUT_TOKENS)
+        return role_calls(settings['memory'],count,output_tokens=PLACE_COMPARE_OUTPUT_TOKENS,stage=stage,expected=expected)
     role=STAGE_ROLES[stage]
     if stage=='edit':
         from .outline_edit import editor_settings_for
-        return role_calls(editor_settings_for(scene,settings[role]),count)
-    return role_calls(settings_for(settings[role],role,story,scene),count)
+        return role_calls(editor_settings_for(scene,settings[role]),count,stage=stage,expected=expected)
+    return role_calls(settings_for(settings[role],role,story,scene),count,stage=stage,expected=expected)
 
 
 def _check_model_policy(repo,role,provider,rating):
@@ -303,7 +305,8 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
             if setting_calls:planned.extend(planned_call(settings,stage,priced_story,None,setting_calls) for stage in ('place_setting','place_compare'))
             if request.mode in {'scene','remaining'}:
                 if edit_loop:  # the further passes of the editor loop
-                    planned.extend(planned_call(settings,'edit',priced_story,view.get_scene(target.id),request.edit_pass_limit-1) for target in targets)
+                    planned.extend(planned_call(settings,'edit',priced_story,view.get_scene(target.id),request.edit_pass_limit-1,
+                        expected_passes(request.edit_pass_limit,request.edit_pass_limit)-1) for target in targets)
                 if result['evaluator']:planned.append(evaluator_calls(evaluation.config,len(evaluated)))
             result['cost']=plan_bound(repo,planned,retries)
         if request.mode=='prepare':
@@ -440,7 +443,7 @@ def _pending_preview(repo,run):
             # The price the run counts unsettled calls at, not today's fresh plan; local or no price at start: no USD,
             # and the price reason of the fresh plan stays.
             total=usd(money(per_call)*left) if per_call is not None else None
-            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
+            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,'typical_usd':None,
                                            'reason':None if total is not None else result['cost']['reason']})
         return result
     if run.request.mode=='memory_entities':
@@ -453,7 +456,7 @@ def _pending_preview(repo,run):
             left=max(checkpoint['calls_bound']-checkpoint['calls'],0) if checkpoint['pending'] else 0
             per_call=checkpoint.get('per_call_usd')
             total=usd(money(per_call)*left) if per_call is not None else None if left else usd(0)  # no calls, no price
-            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
+            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,'typical_usd':None,
                                            'reason':None if total is not None else result['cost']['reason']})
             if not left:  # nothing is left to ask: the run ends with its summary, whatever the fresh plan says
                 result.update(ready=True,reason=None)
@@ -592,11 +595,12 @@ def _pending_preview(repo,run):
                 from .editor_loop import model_attempts
                 added=max(0,run.request.edit_pass_limit-len(model_attempts(repo,run))) if task is first else run.request.edit_pass_limit
             elif task['stage']!='evaluate':added=1
+            expected=expected_passes(run.request.edit_pass_limit,added) if task.get('editor_loop') else None
             result['calls']+=added
             if task['stage'] not in {'evaluate','place_setting','place_compare'}:
                 try:scene=repo.get_scene(task['scene_id']) if task.get('scene_id') else None
                 except KeyError:scene=None  # a gone scene: priced at the role's own settings
-                call=planned_call(settings,task['stage'],priced_story,scene,added)
+                call=planned_call(settings,task['stage'],priced_story,scene,added,expected)
                 planned.append(call)
                 target=task.get('scene_id') or 'prepare'
                 if task['stage'] in RETRIED_STAGES and not task.get('editor_loop') and target not in run.auto_retried:

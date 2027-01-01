@@ -1712,12 +1712,13 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         Якщо відповідь каже, що план змінився, покажіть новий перегляд (start_run без confirm). КОШТУЄ ГРОШЕЙ за тарифами моделей ролей.
         Без confirm нічого не запускає й повертає перегляд: готовність, моделі, кількість викликів (calls; з них auto_retries —
         до одного автоматичного повтору етапу на ціль після збою: на сцену, а для prepare — на підготовку), попередження, бюджет твору
-        і cost (верхня межа вартості: total_usd, інакше пояснення в cost.reason; обидва порожні у готовому перегляді — без оплати
-        провайдеру; у перегляді, відхиленому до підрахунку викликів, cost немає — null, а порожні поля оплати не означають);
+        і cost (total_usd — верхня межа вартості, інакше пояснення в cost.reason; обидва порожні у готовому перегляді — без оплати
+        провайдеру; typical_usd — орієнтовна ціна за попередніми викликами моделі, а не гарантія: називайте авторові обидві суми,
+        «орієнтовно typical_usd, не більше total_usd», а без typical_usd — лише межу; у перегляді, відхиленому до підрахунку викликів, cost немає — null, а порожні поля оплати не означають);
         carry_blocked_scene у перегляді edit — назва сцени, на якій зупинився перенос пам'яті: редактор у режимі prose тоді потребує
         згоди автора на стару пам'ять, тож його запускає автор в Obscura, а не start_run (режими diff і patches не чекають);
-        для audit ще зв'язки до перевірки (links), кількість невалідних сцен, plan_fingerprint і cost — верхню межу вартості
-        (total_usd; якщо суми немає — пояснення в cost.reason). Покажіть перегляд авторові й дочекайтеся його згоди в чаті; лише
+        для audit ще зв'язки до перевірки (links), кількість невалідних сцен, plan_fingerprint і cost — верхню межу й орієнтовну ціну
+        (total_usd і typical_usd; якщо суми немає — пояснення в cost.reason). Покажіть перегляд авторові й дочекайтеся його згоди в чаті; лише
         тоді викличте з confirm=true, а для audit передайте plan_fingerprint із показаного перегляду: якщо план змінився,
         Obscura відмовить, і перегляд треба показати знову. Для publication_suggest перегляд має selection: якщо книжка не
         вміщається повністю, модель прочитає ідею й сцени 1–included із total (попередження — у warnings); покажіть це авторові
@@ -1851,7 +1852,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             cost = ready.get('cost') or {}
             preview.update({'links': ready.get('links') or [], 'invalid_scenes': ready.get('invalid_scenes'),
                             'plan_fingerprint': ready.get('plan_fingerprint'),
-                            'cost': {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}})
+                            'cost': {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'typical_usd', 'reason')}})
         if not confirm:
             return {'started': False, 'preview': preview,
                     'message': editor_approval or 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true'}
