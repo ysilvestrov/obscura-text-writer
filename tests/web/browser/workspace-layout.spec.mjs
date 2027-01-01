@@ -1,4 +1,4 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,richEditorReady} from '../../../frontend/browser-test.mjs';
 
 // R20-WORKSPACE-S03: run controls, the scene status and the next-run limit sit in the status row under the material.
 test('status row holds run controls and the next-run limit',async({page,request})=>{
@@ -8,8 +8,9 @@ test('status row holds run controls and the next-run limit',async({page,request}
   await expect(page.locator('.workspace-sticky #workspace-status-row')).toHaveCount(0);
   await expect(row.locator('#workspace-scene-status')).not.toBeEmpty();
   // Which run actions are visible for which run state is unchanged (runs.js / run-readiness.js); here only their place.
-  await expect(row.locator('#run-actions button',{hasText:/^(Скасувати|Cancel)$/})).toHaveCount(1);
-  await expect(row.locator('#run-actions .run-action')).toHaveCount(5); // pause, cancel, continue after acceptance, resume, repeat
+  for(const label of [/^(Пауза|Pause)$/,/^(Скасувати|Cancel)$/,/^(Продовжити після прийнятого етапу|Continue after accepted stage)$/,/^(Продовжити|Continue)$/,
+    /^(Повторити перерваний етап|Repeat interrupted stage)$/,/^(Продовжити вичитку|Continue the polish)$/])
+    await expect(row.locator('#run-actions button',{hasText:label})).toHaveCount(1);
   await expect(page.locator('.context-panel #run-actions')).toHaveCount(0);
   await row.locator('#run-options summary').click();
   await expect(row.locator('#run-options #run-budget')).toBeVisible();
@@ -76,6 +77,8 @@ test('story menu opens from the keyboard and returns focus on Escape',async({pag
   for(const id of ['#workspace-characters','#workspace-settings','#add-scene'])await expect(page.locator(id)).toHaveAttribute('aria-label',/.+/);
   const toggle=page.locator('#story-menu-toggle'),menu=page.locator('#story-menu');
   await expect(menu).toBeHidden();
+  // A loaded draft takes the focus: before that, Enter could reach the editor instead of the button.
+  await richEditorReady(page,'draft');
   await toggle.focus();await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(menu).toBeVisible();
   await expect(menu.locator('#story-menu-revision')).toHaveCount(0);
