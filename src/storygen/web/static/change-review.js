@@ -231,7 +231,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   async function loadPreview(){
     if(!state.scene||!select.value){adapter.onReview?.(null);current=null;waiting=unread=false;choices=[];clearSelection();edits.replaceChildren();updateAvailability();return}
     const selectedId=select.value,scene=state.scene.id,epoch=++previewEpoch;
-    const previousFingerprint=current?.proposal_fingerprint;
+    const previousFingerprint=current?.proposal_fingerprint,previousDecisions=current?.decisions?.length;
     // A proposal not read before: the list says whether it still needs a decision.
     if(readId!==selectedId){readId=selectedId;waiting=attemptStates.get(selectedId)==='needs_review'}
     unread=true;
@@ -241,7 +241,10 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     try{
       const data=await api(url(scene,selectedId));
       if(epoch!==previewEpoch||state.scene?.id!==scene||select.value!==selectedId)return;
-      unread=false;render(data,previousFingerprint===data.proposal_fingerprint?preserved:null);
+      unread=false;
+      // DRAFT-CHAIN: a decision made elsewhere (the chain) since the last read replaces the boxes; only an open field holds them.
+      const same=previousFingerprint===data.proposal_fingerprint&&(editing!==null||previousDecisions===data.decisions?.length);
+      render(data,same?preserved:null);
     }catch(error){if(epoch===previewEpoch){if(editing===null){current=null;choices=[];edits.replaceChildren()}notice(error.message,'error')}}
     finally{if(epoch===previewEpoch){previewLoading=false;updateAvailability()}}
   }
