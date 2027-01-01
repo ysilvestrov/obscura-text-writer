@@ -56,9 +56,6 @@
 #characters-page .characters-warning { display: grid; gap: 4px; margin-top: 20px; padding: 12px 16px 12px 48px; border: 1px solid var(--warning-border); border-radius: var(--radius-control); position: relative; background: var(--warning-soft); }
 #characters-page .characters-warning::before { content: ""; position: absolute; left: 16px; top: 14px; width: 20px; height: 20px; background: var(--warning); -webkit-mask: var(--warning-icon) center / contain no-repeat; mask: var(--warning-icon) center / contain no-repeat; --warning-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3 18 17H2Z'/%3E%3Cpath d='M10 8.5v4M10 14.8v.1'/%3E%3C/svg%3E"); }
 #characters-page .characters-warning p { margin: 0; }
-#characters-page .character-link { position: relative; display: inline; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; }
-#characters-page .character-link::after { content: ""; position: absolute; inset: -10px -2px; }
-#characters-page .character-link:hover { color: var(--accent-text); }
 #characters-page fieldset { margin: 24px 0 0; padding: 28px; border: 1px solid var(--border-color); border-radius: var(--radius-panel); background: var(--bg-surface); scroll-margin-top: 84px; }
 /* A floated legend leaves the border line, so the name sits inside the card. */
 #characters-page legend { float: left; max-width: 100%; margin-bottom: 12px; font: 400 28px/42px var(--font-writing); overflow-wrap: anywhere; }
@@ -90,6 +87,7 @@
 #characters-page .character-entry textarea { flex: 1; min-height: 112px; margin-top: 6px; field-sizing: content; resize: vertical; font: 15px/1.6 var(--font-body); }
 #characters-page .character-side { display: flex; flex-direction: column; min-width: 0; padding-left: 28px; border-left: 1px solid var(--border-color); }
 #characters-page .character-side small { color: var(--text-secondary); }
+#characters-page .character-side small:not([hidden]) + label { margin-top: 16px; }
 #characters-page .character-side .actions { flex-direction: column; align-items: flex-start; gap: 4px; margin: auto 0 0; padding-top: 8px; }
 #characters-page .character-side .quiet { margin-left: -12px; }
 #characters-page .character-since { margin-top: 20px; }

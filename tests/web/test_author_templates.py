@@ -32,7 +32,7 @@ def test_downloadable_templates_import_with_cast_and_overnight_timing(tmp_path):
         assert all(s.character_ids==[c.id for c in cards] for s in scenes)
         assert 'Початок: день 1, 23:40' in scenes[1].beats
         assert 'Кінець: день 2, 00:20' in scenes[1].beats
-        assert all(c.entries[0].availability=='unclassified' for c in cards)
+        assert [[e.availability for e in c.entries] for c in cards]==[['timeless','book_start']]*2
         page=client.get('/stories/'+story.id).text
         assert 'href="/static/templates/story-plan.md" download="obscura-plan.md"' in page
         assert 'href="/static/templates/characters.md" download="obscura-characters.md"' in page
@@ -69,7 +69,7 @@ def test_character_template_age_line_matches_the_minors_guard(tmp_path):
         story=repo.create_story(StoryCreate(title='Вік '+str(value)))
         import_sources(repo,story.id,[SourceFile(name='characters.md',kind='source_characters',raw=text.encode('utf8'))])
         cards=load_characters(repo.read_text(repo.get_story(story.id).characters_version_id))
-        verdicts.append([entry_age(c.entries[0].text) for c in cards])
+        verdicts.append([entry_age(c.entries[1].text) for c in cards])
     assert verdicts==[['unknown','unknown'],['adult','adult'],['adult','adult'],['minor','minor']]
     plan=files('storygen.web').joinpath('static','templates','story-plan.md').read_text('utf8')
     assert 'рейтинг' in plan and 'налаштуваннях твору' in plan
@@ -120,3 +120,21 @@ def test_voice_samples_and_clothing_are_separate_fields_of_a_card(tmp_path,name,
     kept=[block.label for entry in effective_card(card,{},None).entries for block in split_fields(entry.text) if block.label in labels]
     assert kept==labels
     assert [entry.text.count(labels[2]+':') for entry in effective_card(card,{},None).entries]==[0,1]
+
+
+@pytest.mark.req('CHARACTER-IMPORT')
+@pytest.mark.parametrize('name,timeless,start',[
+    ('characters.md',['Роль у творі','Зовнішність','Звичний одяг','Характер','Голос і звички','Зразки реплік','Важливі обмеження'],
+     ['Вік','Заняття та навички','Бажання та мотивація','Страх або внутрішня суперечність','Стосунки','Знайомий з','Що знає на початку']),
+    ('characters-en.md',['Role in the story','Appearance','Usual clothing','Character','Voice and habits','Sample lines','Important constraints'],
+     ['Age','Occupation and skills','Desire and motivation','Fear or inner conflict','Relationships','Knows','Knows at the start'])])
+def test_the_templates_sort_the_fields_by_category(name,timeless,start):
+    from storygen.characters.importing import cards_from_markdown
+    text=files('storygen.web').joinpath('static','templates',name).read_text('utf8')
+    cards,warnings=cards_from_markdown(text,'source')
+    hero,other=[[(e['availability'],[line.split(':')[0] for line in e['text'].splitlines()]) for e in card['entries']] for card in cards]
+    assert hero==[('timeless',timeless),('book_start',start)]
+    # The second character has no line of acquaintances.
+    assert other==[('timeless',timeless),('book_start',start[:5]+start[6:])]
+    assert warnings==[]
+    assert all(e['sources'][0]['quote']==e['text'] and e['text'] in text for card in cards for e in card['entries'])

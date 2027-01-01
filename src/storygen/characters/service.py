@@ -3,7 +3,7 @@ import copy
 import json
 from ..domain import RevisionConflict,new_id
 from .models import load_characters
-from .projection import project_characters,unmarked_warning,UNMARKED_SOURCE_WARNING
+from .projection import project_characters
 from .names import name_warnings
 
 # CHARACTER-EXTRACT: scene prose (`manual`, `edited`) is a quotable source of a card entry, but never a dependency of the cards.
@@ -80,15 +80,15 @@ def read_character_material(repo,story_id,scene_id=None):
     source=view.active_source(story_id,'source_characters') if not story.characters_version_id else None
     from .earlier import since_records
     from .layers import layer_blocks
-    from .outside_plan import outside_plan,unmarked_ids
+    from .context import RAW_CHARACTER_WARNING
+    from .outside_plan import outside_plan
     scenes=view.list_scenes(story_id)
-    unmarked=unmarked_ids(cards);names={c.id:c.name for c in cards}
-    warnings=[UNMARKED_SOURCE_WARNING] if source else [unmarked_warning([names[id] for id in unmarked])] if unmarked else []
+    warnings=[RAW_CHARACTER_WARNING] if source else []
     warnings+=name_warnings(cards)  # CHARACTER-NAMES-S03
     result={'story_id':story_id,'revision':story.revision,'version_id':story.characters_version_id,
         'cards':[c.model_dump() for c in cards],'layers_locked':bool(story.series_start_version_id),
         'layers':{c.id:blocks for c in cards if (blocks:=layer_blocks(c,scenes))},'since':since_records(view,story),
-        'outside_plan':outside_plan(story,cards,scenes),'unmarked':[] if source else unmarked,
+        'outside_plan':outside_plan(story,cards,scenes),
         'scenes':[{'id':s.id,'title':s.title,'position':s.position} for s in scenes],
         'source':{'version_id':source.id,'text':view.read_text(source.id)} if source else None,'warnings':warnings}
     if scene_id:

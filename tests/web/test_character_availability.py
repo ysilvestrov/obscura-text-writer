@@ -2,6 +2,7 @@ import copy
 import shutil
 import subprocess
 from pathlib import Path
+import pytest
 from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
@@ -9,7 +10,7 @@ from storygen.web.app import create_app
 
 def payload(scene_id=None,text='Авторський факт'):
     return [{'id':None,'name':'Анна','entries':[{'id':None,'text':text,'origin':'author','sources':[],
-        'availability':'from_scene' if scene_id else 'unclassified','available_from_scene_id':scene_id}]}]
+        'availability':'from_scene' if scene_id else 'book_start','available_from_scene_id':scene_id}]}]
 
 
 def test_author_api_preview_and_save_are_separate_and_ids_are_stable(tmp_path):
@@ -78,19 +79,18 @@ def test_character_page_is_independent_and_linked_from_story(tmp_path):
         assert client.get('/stories/missing/characters').status_code==404
 
 
-def test_characters_page_warning_names_cards_with_unmarked_details(tmp_path):
+@pytest.mark.req('CHARACTER-TIME')
+def test_the_page_says_that_an_undivided_description_reaches_no_scene(tmp_path):
     from storygen.authoring.imports import import_sources,SourceFile
+    from storygen.web.localization import diagnostic
     app=create_app(AppSettings(data_dir=tmp_path))
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         story=client.post('/api/stories',json={'title':'Попередження'}).json();url=f"/api/stories/{story['id']}/characters"
         import_sources(app.state.repo,story['id'],[SourceFile(name='cast.md',raw='Анна — фотографка.'.encode(),kind='source_characters')])
-        assert client.get(url).json()['warnings']==['Описи персонажів не розмічено. Через це текст сцени може містити спойлери.']
-        cards=payload()+[{'id':None,'name':'Гліб','entries':[{'id':None,'text':'Сталий факт','origin':'author','sources':[],
-            'availability':'timeless','available_from_scene_id':None}]}]
-        saved=client.put(url,json={'expected_revision':client.get(url).json()['revision'],'cards':cards})
+        loaded=client.get(url).json()
+        assert loaded['warnings']==['Вихідний опис персонажів не поділено на картки; його не передано в сцену. Підготуйте або додайте картки учасників.']
+        assert diagnostic(loaded['warnings'][0],'en')=='The original character description is not split into cards; it was not passed to the scene. Prepare or add cards for the scene cast.'
+        cards=payload();cards[0]['entries'][0]['availability']='unclassified'
+        saved=client.put(url,json={'expected_revision':loaded['revision'],'cards':cards})
         assert saved.status_code==200,saved.text
-        assert client.get(url).json()['warnings']==['Не розмічено відомості про персонажів: Анна. Через це текст сцени може містити спойлери.']
-        cards=saved.json()['cards'];cards[0]['entries'][0]['availability']='timeless'
-        marked=client.put(url,json={'expected_revision':saved.json()['revision'],'cards':cards})
-        assert marked.status_code==200,marked.text
-        assert client.get(url).json()['warnings']==[]
+        assert (saved.json()['cards'][0]['entries'][0]['availability'],saved.json()['warnings'])==('book_start',[])

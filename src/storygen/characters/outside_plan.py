@@ -18,8 +18,3 @@ def outside_plan(story, cards, scenes) -> list[str]:
         planned.update(arc.protagonist_id for part in story.book_structure.parts for arc in part.arcs)
     planned.update(id for ids in name_index(cards).values() if len(ids) > 1 for id in ids)
     return [card.id for card in cards if card.id not in planned and any(entry.inherited for entry in card.entries)]
-
-
-def unmarked_ids(cards) -> list[str]:
-    """Ids of the cards with an unmarked (unclassified) entry, in the order of the cards."""
-    return [card.id for card in cards if any(entry.availability == 'unclassified' for entry in card.entries)]

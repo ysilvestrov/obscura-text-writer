@@ -72,28 +72,9 @@ if(host){
     if(buried()){outsideBox.checked=true;applyFilter()}
     return form.reportValidity();
   }
-  // The last loaded or saved warnings stay while the author edits. The names of the unmarked cards lead to the cards.
-  function showCard(id){
-    const index=buffer.cards.findIndex(card=>card.id===id);if(index<0)return;
-    find.value='';applyFilter();
-    if(cardGroups()[index].hidden){outsideBox.checked=true;applyFilter()}
-    jumpTo(index);
-  }
-  function unmarkedLine(ids){
-    // Mirrors projection.unmarked_warning: at most ten names of at most 100 characters, then «(+N)».
-    const line=document.createElement('p'),part=index=>{const text=document.createElement('span');uiText(text,"textContent",()=>t('characters.unmarked').split('{p0}')[index]);return text};
-    const names=ids.slice(0,10).flatMap((id,index)=>{
-      const full=metadata.cards.find(card=>card.id===id).name,name=full.length>100?full.slice(0,100)+'…':full;
-      const link=document.createElement(buffer.cards.some(card=>card.id===id)?'button':'span');link.textContent=name;
-      if(link.type==='submit'){link.type='button';link.className='character-link';link.onclick=()=>showCard(id)}
-      return index?[', ',link]:[link];
-    });
-    line.append(part(0),...names,ids.length>10?` (+${ids.length-10})`:'',part(1));return line;
-  }
+  // The last loaded or saved warnings stay while the author edits.
   function renderWarnings(){
-    const unmarked=metadata?.unmarked||[],warnings=metadata?.warnings||[];
-    // The server puts the warning about unmarked cards first.
-    const lines=warnings.map((text,index)=>{if(!index&&unmarked.length)return unmarkedLine(unmarked);const line=document.createElement('p');uiText(line,"textContent",()=>diagnostic(text));return line});
+    const lines=(metadata?.warnings||[]).map(text=>{const line=document.createElement('p');uiText(line,"textContent",()=>diagnostic(text));return line});
     warning.replaceChildren(...lines);warning.className=lines.length?'characters-warning':'';
   }
   find.oninput=event=>{applyFilter();if(find.value.trim()&&(event.inputType==='insertReplacementText'||event.inputType===undefined))jumpTo(findTarget(buffer.cards,find.value))};
@@ -144,7 +125,7 @@ if(host){
     let index=card.entries.findIndex(entry=>!entry.inherited&&fieldEnd(entry.text,label)>=0);
     const added=index<0;
     if(added){
-      index=card.entries.push({id:null,text:`${label}: ${fieldValue(text)}`,availability:'unclassified',available_from_scene_id:null,origin:'author',sources:[]})-1;
+      index=card.entries.push({id:null,text:`${label}: ${fieldValue(text)}`,availability:'book_start',available_from_scene_id:null,origin:'author',sources:[]})-1;
       changed();render();
     }
     const input=cardGroups()[cardIndex].querySelectorAll('.character-entry')[index].querySelector('textarea'),end=added?input.value.length:fieldEnd(input.value,label);
@@ -181,13 +162,14 @@ if(host){
         const side=document.createElement('div'),paragraphs=()=>entry.text.split(/\n\s*\n/).filter(s=>s.trim()).length;side.className='character-side';
         row.append(field(msg("m_4c3c54c0c1d0"),entry.text,value=>{entry.text=value;split.hidden=paragraphs()<2},'textarea'));
         const availability=document.createElement('label');uiText(availability,"textContent",()=>(t("m_954be4c83b36")));const mode=document.createElement('select');
-        for(const [value,text]of labelEntries({get unclassified(){return t("m_311580500a99")},get timeless(){return t("m_ecd363f9ec0c")},get from_scene(){return t("m_6a2b794f389a")}})){const opt=document.createElement('option');opt.value=value;uiText(opt,"textContent",()=>(text));mode.append(opt)}
+        for(const [value,text]of labelEntries({get timeless(){return t("m_ecd363f9ec0c")},get book_start(){return t("characters.book_start")},get from_scene(){return t("m_6a2b794f389a")}})){const opt=document.createElement('option');opt.value=value;uiText(opt,"textContent",()=>(text));mode.append(opt)}
         mode.value=entry.availability;availability.append(mode);side.append(availability);
         const sceneLabel=document.createElement('label');uiText(sceneLabel,"textContent",()=>(t("m_45d0c9504e2b")));const sceneSelect=document.createElement('select');
         const empty=document.createElement('option');empty.value='';uiText(empty,"textContent",()=>(t("m_f0f1417db6de")));sceneSelect.append(empty);
         for(const scene of metadata?.scenes||[]){const opt=document.createElement('option');opt.value=scene.id;uiText(opt,"textContent",()=>(`${scene.position+1}. ${scene.title}`));sceneSelect.append(opt)}
         sceneSelect.value=entry.available_from_scene_id||'';sceneLabel.append(sceneSelect);side.append(sceneLabel);
-        const scopeVisibility=()=>{sceneLabel.hidden=mode.value!=='from_scene';sceneSelect.disabled=sceneLabel.hidden;sceneSelect.required=!sceneLabel.hidden};scopeVisibility();
+        const sceneHint=document.createElement('small');sceneHint.id=`character-scene-hint-${cardIndex}-${index}`;uiText(sceneHint,"textContent",()=>t('characters.from_scene_hint'));sceneSelect.setAttribute('aria-describedby',sceneHint.id);side.append(sceneHint);
+        const scopeVisibility=()=>{sceneLabel.hidden=sceneHint.hidden=mode.value!=='from_scene';sceneSelect.disabled=sceneLabel.hidden;sceneSelect.required=!sceneLabel.hidden};scopeVisibility();
         mode.onchange=()=>{entry.availability=mode.value;entry.available_from_scene_id=mode.value==='from_scene'?(sceneSelect.value||null):null;scopeVisibility();changed()};
         sceneSelect.onchange=()=>{entry.available_from_scene_id=sceneSelect.value||null;changed()};
         const originLabel=document.createElement('label');uiText(originLabel,"textContent",()=>(t("m_ad3ce05697e9")));const origin=document.createElement('select');
@@ -202,7 +184,7 @@ if(host){
       const since=metadata?.since?.[card.id],own=group.querySelector('.character-entry:has(textarea)');
       if(since){const records=sinceRecords(since);if(own)own.before(records);else group.append(records)}
       const actions=document.createElement('div');actions.className='actions';
-      actions.append(button(live(()=>(t("m_7102b4a4f32a"))),()=>{card.entries.push({id:null,text:'',availability:'unclassified',available_from_scene_id:null,origin:'author',sources:[]});changed();render()}));group.append(actions);list.append(group);
+      actions.append(button(live(()=>(t("m_7102b4a4f32a"))),()=>{card.entries.push({id:null,text:'',availability:'book_start',available_from_scene_id:null,origin:'author',sources:[]});changed();render()}));group.append(actions);list.append(group);
     });renderWarnings();update();applyFilter();
   }
   async function load(force=false){

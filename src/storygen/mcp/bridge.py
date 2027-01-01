@@ -648,8 +648,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_characters(story_id: str) -> dict[str, Any]:
         """Картки персонажів твору повністю: revision (передайте в update_characters), cards (id, name, entries з id, text,
-        availability: unclassified|timeless|from_scene, available_from_scene_id, origin, sources), scenes (id, title,
-        position — для from_scene) і warnings. Нічого не змінює й не коштує грошей."""
+        availability, available_from_scene_id, origin, sources), scenes (id, title, position — для from_scene) і warnings.
+        availability: timeless — правда завжди (зовнішність, характер, голос); book_start — яким герой є на початок книги,
+        до сцени 1 (вік, стосунки, мета); from_scene — зміна або таємниця, відома від сцени available_from_scene_id. Нічого не змінює й не коштує грошей."""
         data = request('GET', f'/api/stories/{identifier(story_id)}/characters')
         return {key: data.get(key) for key in ('story_id', 'revision', 'cards', 'scenes', 'warnings')}
 
@@ -663,7 +664,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         порядку: {"op": "add_character", "name", "entries"?: [{"text", "availability"?, "available_from_scene_id"?}]};
         {"op": "rename", "character_id", "name", "keep_old_name"?: true} — старе ім'я лишається в рядку «Інше ім'я:», тож
         плани зі старим ім'ям працюють; {"op": "set_entry", "character_id", "entry_id"?, "text"?, "availability"?,
-        "available_from_scene_id"?} — без entry_id нова відомість; {"op": "remove_entry", "character_id", "entry_id"}.
+        "available_from_scene_id"?} — без entry_id нова відомість; availability — як у get_characters, типово book_start; {"op": "remove_entry", "character_id", "entry_id"}.
         Картку цілком вилучає лише автор в Obscura. Без confirm нічого не записує й повертає перегляд: changes,
         dependent_scenes, unresolved_scenes, warnings. Покажіть його авторові; запис — лише після згоди, тим самим викликом
         з confirm=true. Якщо dependent_scenes не порожній, спитайте автора, чи позначити ці сцени неперевіреними, і

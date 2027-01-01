@@ -2,7 +2,7 @@
 import pytest
 
 from storygen.characters.models import CharacterRecord
-from storygen.characters.outside_plan import outside_plan, unmarked_ids
+from storygen.characters.outside_plan import outside_plan
 from storygen.characters.service import read_character_material, save_character_material
 from storygen.domain import Arc, BookStructure, Part, Scene, SceneNarrator, Story
 from tests.series.test_series_card_layers import entry, give, pair, refresh
@@ -64,18 +64,13 @@ def test_a_card_with_an_ambiguous_name_is_not_listed(other, listed):
     assert outside_plan(story(), [*CARDS, other], [scene(character_ids=['B'])]) == listed
 
 
-def test_unmarked_cards_keep_their_order():
-    cards = [record('A', 'Анна', 'Опис', availability='unclassified'), CARDS[1], record('Z', 'Яна', 'Опис', availability='unclassified')]
-    assert unmarked_ids(cards) == ['A', 'Z']
-
-
-def test_the_page_gets_the_lists_on_load_and_on_save(tmp_path):
+def test_the_page_gets_the_list_on_load_and_on_save(tmp_path):
     repo, _, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
     give(repo, first, entry('e2', 'Вік: 40'), id='X', name='Герой X')
     refresh(repo, second)
     loaded = read_character_material(repo, second.id)
-    assert (loaded['outside_plan'], loaded['unmarked']) == (['X'], [])
+    assert (loaded['outside_plan'], 'unmarked' in loaded) == (['X'], False)
     cards = loaded['cards']
     next(card for card in cards if card['id'] == 'A')['entries'].append(entry(None, 'Нове', availability='unclassified'))
     saved = save_character_material(repo, second.id, cards, loaded['revision'])
-    assert (saved['outside_plan'], saved['unmarked']) == (['X'], ['A'])
+    assert (saved['outside_plan'], 'unmarked' in saved) == (['X'], False)

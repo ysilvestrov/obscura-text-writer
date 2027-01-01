@@ -6,8 +6,6 @@ from storygen.providers.models import RoleSettings,ProviderSettings
 from storygen.generation.context import build_context
 from tests.link_helpers import approve_links
 
-UNMARKED_ANNA='Не розмічено відомості про персонажів: Анна. Через це текст сцени може містити спойлери.'
-
 
 def prepared(tmp_path):
     repo=Repository(tmp_path);story=repo.create_story(StoryCreate(title='Час відомостей'))
@@ -25,12 +23,12 @@ def prepared(tmp_path):
 
 
 @pytest.mark.parametrize('stage',['brief','draft','edit'])
-def test_each_literary_stage_excludes_future_character_facts_and_warns(tmp_path,stage):
+def test_each_literary_stage_excludes_future_character_facts(tmp_path,stage):
     repo,story,scenes=prepared(tmp_path)
     ctx=build_context(repo,scenes[0].id,stage,RoleSettings(provider=ProviderSettings(model='fake')))
     assert 'ПРИХОВАНИЙ МАЙБУТНІЙ ФАКТ' not in ctx.user_text
-    assert 'Неперевірений опис' in ctx.user_text
-    assert ctx.context_warnings==[UNMARKED_ANNA]
+    assert 'ДО СЦЕНИ 1. Пізніші події та відомості нижче важливіші за цей опис:\n— Неперевірений опис' in ctx.user_text
+    assert ctx.context_warnings==[]
 
 
 def test_context_warning_persists_without_api_call_or_prose_buffer_changes(tmp_path):
@@ -38,6 +36,8 @@ def test_context_warning_persists_without_api_call_or_prose_buffer_changes(tmp_p
     from storygen.generation.worker import RunCoordinator,RunRequest
     from storygen.providers.streaming import GenerationEvent
     repo,story,scenes=prepared(tmp_path)
+    empty=repo.save_version(story.id,None,'character_cards','[]',[])
+    repo.publish_story_material(story.id,'characters_version_id',empty.id,repo.get_story(story.id).revision)
     save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='fake')),repo.get_story(story.id).revision)
     class Gateway:
         def stream(self,*_):
@@ -47,7 +47,7 @@ def test_context_warning_persists_without_api_call_or_prose_buffer_changes(tmp_p
     run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='stage',stage='brief'),'warning')
     worker._execute(run.id)
     assert worker.get_run(run.id).state=='completed'
-    assert worker.get_run(run.id).warning==UNMARKED_ANNA
+    assert worker.get_run(run.id).warning=='Для частини персонажів сцени немає карток; перевірте список персонажів.'
     assert any(e.type=='context_warning' for e in worker.list_events(run.id))
     assert Repository(tmp_path).get_run(run.id).warning==worker.get_run(run.id).warning
 
@@ -89,3 +89,27 @@ def test_canon_preamble_and_custom_prompt_add_no_context_warning(tmp_path,stage,
     ctx=build_context(repo,scenes[0].id,stage,RoleSettings(provider=ProviderSettings(model='fake'),prompt_version_id=prompt.id))
     assert 'Канон: фінал відомий.' in ctx.user_text and 'Преамбула: таємниця фіналу.' in ctx.user_text
     assert ctx.context_warnings==[]
+
+
+@pytest.mark.req('CHARACTER-TIME')
+def test_a_finished_stage_of_the_old_headings_is_written_again_once(tmp_path,monkeypatch):
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.generation import context_labels
+    from storygen.generation.worker import RunCoordinator,RunRequest
+    from storygen.providers.streaming import GenerationEvent
+    repo,story,scenes=prepared(tmp_path)
+    for role in ('planner','writer','editor','memory'):
+        save_role_settings(repo,story.id,role,RoleSettings(provider=ProviderSettings(model='fake')),repo.get_story(story.id).revision)
+    class Gateway:
+        def stream(self,*_):
+            yield GenerationEvent(type='delta',text='{"objective":"Подія","beats":["План"]}')
+            yield GenerationEvent(type='terminal',finish_reason='stop')
+    worker=RunCoordinator(repo,lambda _:Gateway())
+    def briefs(key,**request):
+        worker._execute(worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,**request),key).id)
+        return len([a for a in repo.list_attempts(story.id) if a.stage=='brief'])
+    with monkeypatch.context() as old:
+        old.setitem(context_labels.LABELS,'character_book_start',{'uk':'НЕПЕРЕВІРЕНІ ЗА ЧАСОМ АВТОРСЬКІ ВІДОМОСТІ'})
+        assert briefs('old',mode='stage',stage='brief')==1
+    assert briefs('new',mode='scene')==2
+    assert briefs('again',mode='scene')==2

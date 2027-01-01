@@ -1,4 +1,5 @@
-"""Pure versioned character records; legacy descriptions remain unclassified."""
+"""Pure versioned character records. An entry of the old state «unclassified», or of a legacy description, tells how the
+character was at the start of the book: it is read as `book_start`, and the stored bytes stay as they are."""
 import hashlib
 import json
 from typing import Literal
@@ -28,11 +29,17 @@ class EntryLayer(DomainModel):
 class CharacterEntry(DomainModel):
     id: str = Field(min_length=1)
     text: str = Field(min_length=1)
-    availability: Literal['unclassified','timeless','from_scene'] = 'unclassified'
+    availability: Literal['timeless','book_start','from_scene'] = 'book_start'
     available_from_scene_id: str | None = None
     origin: Literal['imported','author','model']
     sources: list[CharacterCitation] = Field(default_factory=list)
     inherited: EntryLayer | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def read_old_state(cls,data):
+        if isinstance(data,dict) and data.get('availability')=='unclassified':return {**data,'availability':'book_start'}
+        return data
 
     @model_serializer(mode='wrap')
     def without_empty_layer(self,handler):

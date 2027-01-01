@@ -61,7 +61,10 @@ def summary_journal(view, version_id):
 
 
 def card_hash(card) -> str:
-    return hashlib.sha256(card.model_dump_json().encode('utf-8')).hexdigest()
+    # The start snapshots keep hashes made when `book_start` was stored as «unclassified»: the same card keeps its hash.
+    # A quote inside a text is escaped in JSON, so only the field itself matches.
+    raw = card.model_dump_json().replace('"availability":"book_start"', '"availability":"unclassified"')
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
 
 
 @dataclass(frozen=True)

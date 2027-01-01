@@ -111,7 +111,7 @@ def test_the_headings_in_english():
         'FROM THE WORLD OF THE SERIES. The details below outweigh this description:']
 
 
-def test_an_inherited_entry_is_not_named_as_unmarked(tmp_path):
+def test_an_inherited_entry_of_the_old_state_is_a_layer_as_any_other(tmp_path):
     repo, _, _, second = pair(tmp_path, {**entry('e1', 'Вік: 30'), 'availability': 'unclassified'})
     assert rows(hero(repo, second)) == [('Вік: 30', (1, None, False))]
     assert read_character_material(repo, second.id)['warnings'] == []
@@ -233,6 +233,23 @@ def test_a_source_that_was_not_refreshed_still_gives_its_layers(tmp_path):
 def test_the_hash_of_a_card_without_layers_is_the_same():
     plain = load_characters(json.dumps([card('A', 'Анна', [entry('e1', 'Лікарка')])]))[0]
     assert card_hash(plain) == '101154431f9f35fc1ca8797aa4df3831ecf7157fec6609ed29209473a0928ffd'
+
+
+@pytest.mark.req('SERIES-001')
+def test_the_hash_of_a_card_with_the_old_state_is_the_same():
+    # Counted before `book_start` appeared; the text repeats the field literally and must not count as the field.
+    old = card('A', 'Анна', [{**entry('e1', 'Опис: "availability":"book_start"'), 'availability': 'unclassified'}, entry('e2', 'Вік: 30')])
+    assert card_hash(load_characters(json.dumps([old]))[0]) == '09c93a4b346e5fe22f9eabfe3eb66fdf2f4e0c123f654164d926b1b6cb6322eb'
+
+
+@pytest.mark.req('SERIES-001')
+def test_another_category_of_a_source_entry_is_a_change_of_the_source(tmp_path):
+    from storygen.book.series import series_status
+    repo, _, first, second = pair(tmp_path, {**entry('e1', 'Вік: 30'), 'availability': 'unclassified'})
+    assert hero(repo, first).entries[0].availability == 'book_start'
+    assert series_status(repo, repo.get_story(second.id)).state == 'fresh'
+    edited(repo, first, lambda cards: cards[0]['entries'][0].update(availability='timeless'))
+    assert series_status(repo, repo.get_story(second.id)).state == 'source_changed'
 
 
 def edited(repo, story, change):
@@ -418,7 +435,7 @@ def test_an_edited_field_of_an_old_copy_keeps_its_untouched_namesake(tmp_path):
     repo, _, _, second = pair(tmp_path, entry('e1', 'Стосунки: друг Б'), entry('e2', 'Стосунки: сестра В'))
     old_copy(repo, second, entry('e1', 'Стосунки: ворог Б'), entry('e2', 'Стосунки: сестра В'))
     refresh(repo, second)
-    assert text(repo, second).endswith('ПОЗАЧАСОВІ ВІДОМОСТІ\n— Стосунки: ворог Б\nСтосунки: сестра В')
+    assert text(repo, second).endswith('важливіші за цей опис:\n— Стосунки: ворог Б\nСтосунки: сестра В')
 
 
 @pytest.mark.parametrize('lost', ['Боїться води', "Інше ім'я: Б", 'Знайомий з: В'])

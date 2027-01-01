@@ -35,6 +35,8 @@ async function uploadFile(page,kind,name,text){
   await expect(page.locator('#import-sources')).not.toHaveAttribute('aria-busy','true');
 }
 
+const CATEGORIES='The descriptions in the cards tell how things are at the start of the book, except for the “Timeless” part. Add what changes or is revealed later as a separate entry, “At the start of a scene”.';
+
 test('dated import journal, duplicate results and selected material survive additive imports',async({page,request})=>{
   const f=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
@@ -43,6 +45,7 @@ test('dated import journal, duplicate results and selected material survive addi
   await page.locator('[data-ui-locale="en"]').click();
   await uploadFile(page,'characters','people-a.md','## Анна\nПрацює в бібліотеці.');
   await expect(page.locator('#import-results')).toContainText('New character cards: 1');
+  await expect(page.locator('#import-results')).toContainText(CATEGORIES);
   expect(await page.locator('#import-sources [name=characters]').evaluate(e=>e.files.length)).toBe(0);
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
   await uploadFile(page,'characters','people-b.md','## Анна\nНе замінювати.\n## Марія\nЛюбить читати.');
@@ -176,6 +179,7 @@ test('first filtered plan does not claim multiple files were combined',async({pa
   await expect(page.locator('#import-journal')).toContainText('Active plan from accepted sections');
   await expect(page.locator('#import-journal')).not.toContainText('Combined');
   await expect(page.locator('#import-results')).toContainText('Skipped scene numbers: 2');
+  await expect(page.locator('#import-results')).not.toContainText('at the start of the book');
 });
 
 

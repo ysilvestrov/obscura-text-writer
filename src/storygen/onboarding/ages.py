@@ -56,7 +56,7 @@ def _rewrite_unreadable(text: str, value: str) -> tuple[str, bool]:
 
 def write_ages(repo, story_id: str, expected_revision: int, ages: dict[str, str]) -> dict:
     """The author's age for each named card, through the characters page save (revision check): unreadable age lines of
-    the card take the value; a card without one gets a timeless author entry «Вік: …». An age the safeguard cannot read
+    the card take the value; a card without one gets an author entry «Вік: …» of the start of the book. An age the safeguard cannot read
     (`parse_age_value` → unknown) is refused, so the page never adds a line that leaves the participant blocked."""
     from ..characters.service import read_character_material, save_character_material
     texts = {card_id: (text or '').strip() for card_id, text in ages.items()}
@@ -77,5 +77,5 @@ def write_ages(repo, story_id: str, expected_revision: int, ages: dict[str, str]
             item['text'], changed = _rewrite_unreadable(item['text'], texts[card['id']])
             rewritten = rewritten or changed
         if not rewritten:
-            card['entries'].append({'text': f'Вік: {texts[card["id"]]}', 'availability': 'timeless', 'origin': 'author'})
+            card['entries'].append({'text': f'Вік: {texts[card["id"]]}', 'availability': 'book_start', 'origin': 'author'})
     return save_character_material(repo, story_id, cards, expected_revision)

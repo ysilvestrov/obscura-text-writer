@@ -62,5 +62,5 @@ def test_character_history_and_archived_anchor_survive_cold_restore(tmp_path):
     assert any('archived_character_anchor' in line for line in report.limitations)
     backup=create_backup(repo.root,tmp_path/'backup');restore_backup(backup,tmp_path/'restored')
     restored=Repository(tmp_path/'restored')
-    assert load_characters(restored.read_text(legacy.id))[0].entries[0].availability=='unclassified'
+    assert load_characters(restored.read_text(legacy.id))[0].entries[0].availability=='book_start'
     assert load_characters(restored.read_text(current.id))[0].entries[0].available_from_scene_id==scene.id

@@ -86,15 +86,15 @@ test('word target recommendation permits larger values',async({page,request})=>{
   await expect(page.locator('#scene-target-help')).toContainText(/15.?000/);
 });
 
-test('unmarked warning names the character and follows the interface language on load and in preview',async({page,request})=>{
-  const UK='Не розмічено відомості про персонажів: Anna. Через це текст сцени може містити спойлери.';
-  const EN='Details about these characters are not marked: Anna. The scene text may contain spoilers.';
-  const f=await(await request.post('/test-fixture')).json();
-  const imported=await request.post(`/api/stories/${f.story_id}/sources`,{multipart:{characters:{name:'characters.md',mimeType:'text/plain',buffer:Buffer.from('## Anna'+String.fromCharCode(10)+'The lighthouse keeper.'+String.fromCharCode(10))}}});
-  expect(imported.ok()).toBeTruthy();
-  const cards=(await(await request.get(`/api/stories/${f.story_id}/characters`)).json()).cards;
+test('a warning about names follows the interface language on load and in preview',async({page,request})=>{
+  const UK='Ім’я «Anna» мають кілька карток: Anna, anna.; у плані воно не розпізнається.';
+  const EN='Several cards have the name «Anna»: Anna, anna.; a plan cannot use it.';
+  const f=await(await request.post('/test-fixture')).json(),url=`/api/stories/${f.story_id}/characters`;
+  const loaded=await(await request.get(url)).json();
+  const cards=[...loaded.cards,{id:null,name:'Anna',entries:[detail('The lighthouse keeper.')]},{id:null,name:'anna.',entries:[detail('Her niece.')]}];
+  const stored=await(await request.put(url,{data:{expected_revision:loaded.revision,cards}})).json();
   const scene=(await(await request.get(`/api/stories/${f.story_id}`)).json()).scenes.find(s=>s.id===f.scene_id);
-  expect((await request.patch(`/api/scenes/${f.scene_id}`,{data:{story_id:f.story_id,expected_revision:scene.revision,character_ids:[cards.at(-1).id]}})).ok()).toBeTruthy();
+  expect((await request.patch(`/api/scenes/${f.scene_id}`,{data:{story_id:f.story_id,expected_revision:scene.revision,character_ids:[stored.cards.at(-1).id]}})).ok()).toBeTruthy();
   await page.goto(`/stories/${f.story_id}/characters`);
   await page.locator('[data-ui-locale="en"]').click();
   const warning=page.locator('#characters-warning');
@@ -109,6 +109,37 @@ test('unmarked warning names the character and follows the interface language on
   await page.locator('[data-ui-locale="uk"]').click();
   await expect(info).toHaveText('Виключено майбутніх відомостей: 0. '+UK);
   await expect(warning).toHaveText(UK);
+});
+
+test('a detail has one of three times and only the third asks for a scene',async({page,request},testInfo)=>{
+  const story=await(await request.post('/api/stories',{data:{title:'Категорії'}})).json(),url=`/api/stories/${story.id}/characters`;
+  const scenes=[];
+  for(const title of ['Зустріч','Злам'])scenes.push(await(await request.post(`/api/stories/${story.id}/scenes`,{data:{title}})).json());
+  const loaded=await(await request.get(url)).json();
+  expect((await request.put(url,{data:{expected_revision:loaded.revision,cards:[{id:null,name:'Анна',entries:[detail('Давній опис','unclassified')]}]}})).ok()).toBeTruthy();
+  await page.goto(`/stories/${story.id}/characters`);
+  await page.locator('[data-ui-locale="uk"]').click();
+  const card=page.locator('.character-editor fieldset'),rows=card.locator('.character-entry');
+  const time=row=>row.getByLabel('Якого часу стосується'),from=row=>row.getByLabel('Перша сцена доступності'),hint=row=>row.getByText('Зміна від цієї сцени або таємниця, яка в ній відкривається');
+  await expect(time(rows.first()).locator('option')).toHaveText(['Позачасова — правда завжди','На початок книги','На початок сцени']);
+  await expect(time(rows.first())).toHaveValue('book_start');
+  await expect(from(rows.first())).toBeHidden();
+  await expect(hint(rows.first())).toBeHidden();
+  await expect(page.locator('#characters-warning p')).toHaveCount(0);
+  await card.getByRole('button',{name:'Додати відомість'}).click();
+  const added=rows.nth(1);
+  await expect(time(added)).toHaveValue('book_start');
+  await added.locator('textarea').fill('Має шрам');
+  await time(added).selectOption('from_scene');
+  await expect(hint(added)).toBeVisible();
+  await from(added).selectOption({label:'2. Злам'});
+  await card.screenshot({path:testInfo.outputPath('times.png')});
+  await page.locator('#characters-save').click();
+  await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
+  const saved=await(await request.get(url)).json();
+  expect(saved.cards[0].entries.map(entry=>[entry.availability,entry.available_from_scene_id])).toEqual([['book_start',null],['from_scene',scenes[1].id]]);
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(rows.first().getByLabel('When it is true').locator('option')).toHaveText(['Timeless — always true','At the start of the book','At the start of a scene']);
 });
 
 test('find a character filters cards, jumps and never loses edits',async({page,request})=>{
@@ -253,22 +284,22 @@ test('inherited fields are rows and the blocks share both edges',async({page,req
   await card.screenshot({path:testInfo.outputPath('rows.png')});
 });
 
-test('the warning stays while editing and its names lead to the cards',async({page,request})=>{
+test('the warning stays while editing and only namesakes show an identifier',async({page,request})=>{
   const story=await(await request.post('/api/stories',{data:{title:'Банер'}})).json(),url=`/api/stories/${story.id}/characters`;
-  const cards=[{id:null,name:'Анна',entries:[detail('Опис','unclassified')]},{id:null,name:'Борис',entries:[detail('Опис','unclassified')]},{id:null,name:'анна.',entries:[detail('Перший абзац.')]}];
+  const cards=[{id:null,name:'Анна',entries:[detail('Опис')]},{id:null,name:'Борис',entries:[detail('Опис')]},{id:null,name:'анна.',entries:[detail('Перший абзац.')]}];
   const loaded=await(await request.get(url)).json();
   const stored=await(await request.put(url,{data:{expected_revision:loaded.revision,cards}})).json();
   await page.goto(`/stories/${story.id}/characters`);
   await page.locator('[data-ui-locale="uk"]').click();
   const warning=page.locator('#characters-warning'),groups=page.locator('.character-editor fieldset'),find=page.locator('#characters-find');
-  await expect(warning.locator('p').first()).toHaveText('Не розмічено відомості про персонажів: Анна, Борис. Через це текст сцени може містити спойлери.');
-  await expect(warning.locator('p')).toHaveCount(2);
+  await expect(warning.locator('p').first()).toHaveText('Ім’я «Анна» мають кілька карток: Анна, анна.; у плані воно не розпізнається.');
+  await expect(warning.locator('p')).toHaveCount(1);
   // Only namesakes show the ID a plan can use.
   await expect(groups.locator('.character-id:visible')).toHaveText([stored.cards[0].id,stored.cards[2].id].map(id=>`Ідентифікатор для складу сцен: ${id}`));
   await groups.nth(2).locator('input').fill('Ганна');
   await expect(groups.locator('.character-id:visible')).toHaveCount(0);
   await expect(page.locator('#characters-status')).toHaveText('Незбережені відомості');
-  await expect(warning.locator('p')).toHaveCount(2);
+  await expect(warning.locator('p')).toHaveCount(1);
   // Splitting is offered only when there is something to split.
   const split=groups.nth(2).getByRole('button',{name:'Розділити за абзацами'});
   await expect(split).toHaveCount(0);
@@ -276,12 +307,5 @@ test('the warning stays while editing and its names lead to the cards',async({pa
   await expect(split).toHaveCount(1);
   await find.fill('ганна');
   await expect(groups.nth(1)).toBeHidden();
-  await warning.getByRole('button',{name:'Борис'}).click();
-  await expect(find).toHaveValue('');
-  await expect(groups.nth(1).locator('input')).toBeFocused();
-  // A card removed but not saved yet is only a name.
-  await groups.nth(1).getByRole('button',{name:'Прибрати персонажа'}).click();
-  await expect(groups).toHaveCount(2);
-  await expect(warning.getByRole('button')).toHaveText(['Анна']);
-  await expect(warning.locator('p').first()).toContainText('Анна, Борис.');
+  await expect(warning.locator('p')).toHaveCount(1);
 });
