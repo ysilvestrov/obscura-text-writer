@@ -77,6 +77,7 @@ Only after consent:
 1. `create_story(title, language, target_words, content_rating, writing_mode)`.
 2. `get_templates(language)`. Fill the plan template and the characters template with the agreed content:
    - keep the headings «Сцена N: Назва» (or "Scene N: Title");
+   - under every character keep both subheadings, «### Позачасове» and «### На початок книги» (English: "### Timeless" and "### At the start of the book"): appearance, character and voice go under the first, age, relationships and goals at the start under the second. After the import, add what changes or is revealed later with `update_characters` as `from_scene` entries, after the author agrees;
    - keep the «Хто бере участь:» line with names exactly as in the character headings;
    - when a scene is told from a different point of view than the rest of the book, add a line «Оповідач: <name>, перша особа» (or «третя особа»; «Оповідач: всезнаючий» for an omniscient narrator; English: «Narrator: <name>, first person»);
    - for a book of a series, start the plan with the preamble lines «Серія: <name>» and «Номер: N».

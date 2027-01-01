@@ -12,15 +12,15 @@ def cards():
     return load_characters(json.dumps([{'schema_version':2,'id':'A','name':'Анна','entries':[
         {'id':'known','text':'Фотографка','availability':'timeless','available_from_scene_id':None,'origin':'author','sources':[]},
         {'id':'future','text':'ТАЄМНИЦЯ ФІНАЛУ','availability':'from_scene','available_from_scene_id':'2','origin':'author','sources':[]},
-        {'id':'unknown','text':'Непозначений опис','availability':'unclassified','available_from_scene_id':None,'origin':'author','sources':[]}]}]))
+        {'id':'unknown','text':'Непозначений опис','availability':'book_start','available_from_scene_id':None,'origin':'author','sources':[]}]}]))
 
 
-def test_future_fact_excluded_until_its_stable_scene_and_unknown_warns():
+def test_future_fact_excluded_until_its_stable_scene():
     from storygen.characters.projection import project_characters
     for index in (0,1,2):
         result=project_characters(cards(),scenes(),str(index))
         assert ('ТАЄМНИЦЯ ФІНАЛУ' in result.text)==(index==2)
-        assert 'Фотографка' in result.text and result.warnings
+        assert 'Фотографка' in result.text and result.warnings==[]
         assert ('future' in result.included_entry_ids)==(index==2)
     reordered=scenes();reordered[2].position=0;reordered[0].position=1;reordered[1].position=2
     assert 'ТАЄМНИЦЯ ФІНАЛУ' in project_characters(cards(),reordered,'0').text
@@ -36,45 +36,46 @@ def test_empty_projection_never_falls_back_and_bad_anchor_rejects():
     assert 'ТАЄМНИЦЯ ФІНАЛУ' not in project_characters(value,only_b,'0').text
 
 
-def unmarked_card(id,name,availability='unclassified',extra=()):
-    from storygen.characters.models import CharacterRecord,CharacterEntry
-    return CharacterRecord(id=id,name=name,entries=[CharacterEntry(id=id+'-e',text='Опис '+name,availability=availability,origin='author'),*extra])
+def dated_card():
+    from storygen.characters.models import load_characters
+    def entry(id,text,availability,scene=None):
+        return {'id':id,'text':text,'availability':availability,'available_from_scene_id':scene,'origin':'author','sources':[]}
+    # Stored out of order: the newest scene first, the old state between the others.
+    return load_characters(json.dumps([{'schema_version':2,'id':'A','name':'Анна','entries':[
+        entry('late','Працює в порту','from_scene','2'),entry('old','Живе з сестрою','unclassified'),
+        entry('always','Говорить уривчасто','timeless'),entry('early','Має шрам','from_scene','1'),
+        entry('start','У сварці з Марком','book_start'),entry('late2','Таємниця: шпигунка','from_scene','2')]}]))
 
 
-def cast_scene(ids):
-    return [Scene(id='s',story_id='story',title='s',position=0,character_ids=list(ids))]
-
-
-def test_unmarked_warning_names_scene_characters_with_unclassified_entries():
+@pytest.mark.req('CHARACTER-TIME')
+@pytest.mark.parametrize('scene,language,text',[
+    ('2','uk','ПЕРСОНАЖ: Анна\nПОЗАЧАСОВІ ВІДОМОСТІ\n— Говорить уривчасто\n\n'
+        'СТАНОМ НА ПОЧАТОК ЦІЄЇ КНИГИ, ДО СЦЕНИ 1. Пізніші події та відомості нижче важливіші за цей опис:\n— Живе з сестрою\n— У сварці з Марком\n\n'
+        'ВІД СЦЕНИ 2. Важливіше за ранішні відомості; авторська вказівка, не доказ минулих подій:\n— Має шрам\n\n'
+        'ВІД СЦЕНИ 3. Важливіше за ранішні відомості; авторська вказівка, не доказ минулих подій:\n— Працює в порту\n— Таємниця: шпигунка'),
+    ('1','en','CHARACTER: Анна\nTIMELESS DETAILS\n— Говорить уривчасто\n\n'
+        'AS OF THE BEGINNING OF THIS BOOK, BEFORE SCENE 1. Later events and the details below outweigh this description:\n— Живе з сестрою\n— У сварці з Марком\n\n'
+        'FROM SCENE 2. Outweighs the earlier details; an author note, not evidence of past events:\n— Має шрам'),
+])
+def test_each_category_has_its_heading_from_the_oldest_to_the_newest(scene,language,text):
     from storygen.characters.projection import project_characters
-    cards=[unmarked_card('a','Дарина'),unmarked_card('b','Гліб','timeless'),unmarked_card('c','Микола Іванович'),unmarked_card('d','Поза сценою')]
-    assert project_characters(cards,cast_scene('abc'),'s').warnings==[
-        'Не розмічено відомості про персонажів: Дарина, Микола Іванович. Через це текст сцени може містити спойлери.']
+    result=project_characters(dated_card(),scenes(),scene,language)
+    assert (result.text,result.warnings)==(text,[])
 
 
-def test_unmarked_warning_uses_the_name_current_in_the_scene():
-    from storygen.characters.models import CharacterEntry
+@pytest.mark.req('CHARACTER-TIME')
+def test_moved_scenes_give_the_headings_their_new_numbers():
     from storygen.characters.projection import project_characters
-    renamed=CharacterEntry(id='n',text='Інше ім’я: Ліна',availability='from_scene',available_from_scene_id='s',origin='author')
-    assert project_characters([unmarked_card('a','Анна',extra=[renamed])],cast_scene('a'),'s').warnings==[
-        'Не розмічено відомості про персонажів: Ліна. Через це текст сцени може містити спойлери.']
+    moved=scenes();moved[2].position=0;moved[0].position=1;moved[1].position=2
+    text=project_characters(dated_card(),moved,'1').text
+    assert [line.split('.')[0] for line in text.splitlines() if line.startswith('ВІД СЦЕНИ')]==['ВІД СЦЕНИ 1','ВІД СЦЕНИ 3']
+    assert text.index('— Працює в порту')<text.index('— Має шрам')
 
 
-def test_no_unmarked_warning_when_every_entry_is_marked():
+@pytest.mark.req('CHARACTER-TIME')
+def test_a_character_first_met_later_still_gets_the_start_of_the_book():
     from storygen.characters.projection import project_characters
-    assert project_characters([unmarked_card('a','Анна','timeless')],cast_scene('a'),'s').warnings==[]
-
-
-def test_unmarked_warning_lists_ten_names_then_the_rest_count():
-    from storygen.characters.projection import unmarked_warning
-    ten=[f'Ім{i}' for i in range(10)]
-    assert unmarked_warning(ten)==('Не розмічено відомості про персонажів: '+', '.join(ten)+
-        '. Через це текст сцени може містити спойлери.')
-    assert unmarked_warning(ten+['Зайвий'])==('Не розмічено відомості про персонажів: '+', '.join(ten)+
-        ' (+1). Через це текст сцени може містити спойлери.')
-
-
-def test_unmarked_warning_caps_each_shown_name_at_100_characters():
-    from storygen.characters.projection import unmarked_warning
-    assert unmarked_warning(['А'*101,'Б'*100])==('Не розмічено відомості про персонажів: '+'А'*100+'…, '+'Б'*100+
-        '. Через це текст сцени може містити спойлери.')
+    later=scenes();later[0].character_ids=['B'];later[1].character_ids=['B']
+    card=dated_card();card[0].entries=[entry for entry in card[0].entries if entry.id=='start']
+    assert project_characters(card,later,'2').text==('ПЕРСОНАЖ: Анна\n'
+        'СТАНОМ НА ПОЧАТОК ЦІЄЇ КНИГИ, ДО СЦЕНИ 1. Пізніші події та відомості нижче важливіші за цей опис:\n— У сварці з Марком')

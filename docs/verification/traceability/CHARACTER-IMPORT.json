@@ -8,6 +8,18 @@
       "tests": [
         "tests/authoring/test_character_import.py::test_character_import_creates_proven_cards_and_fills_scene_cast"
       ]
+    },
+    {
+      "id": "CHARACTER-IMPORT-S02",
+      "requirement": "CHARACTER-IMPORT",
+      "scope": "Підзаголовки категорій, їхні межі й цитати, рівень імен, пояснення після імпорту, обидва шаблони.",
+      "tests": [
+        "tests/authoring/test_character_import.py::test_category_subheadings_sort_the_details_of_a_card",
+        "tests/authoring/test_character_import.py::test_a_card_of_empty_parts_and_a_subheading_before_the_first_name_give_nothing",
+        "tests/authoring/test_character_import.py::test_a_category_at_the_level_of_names_is_a_card_with_a_warning",
+        "tests/authoring/test_character_import.py::test_the_import_result_explains_the_categories",
+        "tests/web/test_author_templates.py::test_the_templates_sort_the_fields_by_category"
+      ]
     }
   ]
 }

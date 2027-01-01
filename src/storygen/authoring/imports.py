@@ -68,7 +68,8 @@ def _characters(repo,view,story,text,version,item,publication):
         publication.character_cards_version_id=saved.id
         publication.active_characters_version_id=version.id
         item.created_character_cards=len(new)
-        item.warnings.append(f'Створено нових карток персонажів: {len(new)}. Часову доступність описів не перевірено; перегляньте картки.')
+        item.warnings.append(f'Створено нових карток персонажів: {len(new)}. Опис у картках — це стан на початок книги, крім частини «Позачасове». '
+            'Те, що змінюється або відкривається пізніше, додайте окремою відомістю «На початок сцени».')
         item.warnings.extend(name_warnings(load_characters(json.dumps(payload,ensure_ascii=False))))  # CHARACTER-NAMES-S06
     elif not cards:
         if not story.characters_version_id:publication.active_characters_version_id=version.id

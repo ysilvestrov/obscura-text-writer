@@ -377,7 +377,9 @@
         "tests/series/test_series_card_layers.py::test_a_book_goes_before_the_world_it_took_the_card_from",
         "tests/series/test_series_card_layers.py::test_a_source_that_left_the_series_is_not_the_world",
         "tests/series/test_series_card_layers.py::test_the_search_of_characters_reads_the_role_in_force",
-        "tests/series/test_series_card_layers.py::test_an_edit_the_source_repeats_stays_the_authors"
+        "tests/series/test_series_card_layers.py::test_an_edit_the_source_repeats_stays_the_authors",
+        "tests/series/test_series_card_layers.py::test_the_hash_of_a_card_with_the_old_state_is_the_same",
+        "tests/series/test_series_card_layers.py::test_another_category_of_a_source_entry_is_a_change_of_the_source"
       ]
     },
     {
@@ -388,7 +390,7 @@
         "tests/series/test_series_card_layers.py::test_the_request_tells_the_layers",
         "tests/series/test_series_card_layers.py::test_the_heading_has_no_time_without_a_place_on_the_axis",
         "tests/series/test_series_card_layers.py::test_the_headings_in_english",
-        "tests/series/test_series_card_layers.py::test_an_inherited_entry_is_not_named_as_unmarked",
+        "tests/series/test_series_card_layers.py::test_an_inherited_entry_of_the_old_state_is_a_layer_as_any_other",
         "tests/series/test_series_card_layers.py::test_the_hash_of_a_card_without_layers_is_the_same",
         "tests/characters/test_card_layers.py::test_a_card_without_layers_is_returned_as_it_is",
         "tests/characters/test_card_layers.py::test_an_entry_without_a_layer_is_stored_as_before",

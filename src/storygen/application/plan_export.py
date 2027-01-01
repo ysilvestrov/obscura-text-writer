@@ -12,10 +12,10 @@ from ..storage.locations import view_locations
 
 LABELS = {
     'uk': dict(plan='План', scene='Сцена', characters='Персонажі', no_plan='_План не створено._',
-               no_characters='_Персонажів не додано._', from_scene='від сцени', trashed='від сцени в кошику', suffix='план',
+               no_characters='_Персонажів не додано._', from_scene='від сцени', trashed='від сцени в кошику', timeless='позачасово', suffix='план',
                locations='Локації', no_locations='_Локацій не додано._'),
     'en': dict(plan='Plan', scene='Scene', characters='Characters', no_plan='_No plan yet._',
-               no_characters='_No characters yet._', from_scene='from scene', trashed='from a scene in the trash', suffix='plan',
+               no_characters='_No characters yet._', from_scene='from scene', trashed='from a scene in the trash', timeless='timeless', suffix='plan',
                locations='Locations', no_locations='_No locations yet._'),
 }
 
@@ -125,7 +125,10 @@ def plan_markdown(repo, story_id):
     if cards:
         for card in cards:
             out.append('### ' + escape_plain_markdown(card.name))
-            lines = [_entry_line(entry.text, entry, numbers, words) for entry in effective_card(card).entries]
+            # An inherited entry is stored as timeless, but tells the start of its own book: no note.
+            lines = [_entry_line(entry.text, entry, numbers, words)
+                     + (f" ({words['timeless']})" if entry.availability == 'timeless' and not entry.inherited else '')
+                     for entry in effective_card(card).entries]
             if lines:out.append('\n'.join(lines))
     else:
         source = view.active_source(story_id, 'source_characters')

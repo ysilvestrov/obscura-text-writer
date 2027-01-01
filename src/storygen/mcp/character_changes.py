@@ -15,7 +15,8 @@ OPERATIONS = {
     'set_entry': ({'character_id'}, {'entry_id', 'text', 'availability', 'available_from_scene_id'}),
     'remove_entry': ({'character_id', 'entry_id'}, set()),
 }
-AVAILABILITY = ('unclassified', 'timeless', 'from_scene')
+AVAILABILITY = ('timeless', 'book_start', 'from_scene')
+OLD_STATE = 'unclassified'  # a chat that remembers the state of the earlier versions means the start of the book
 ENTRY_FIELDS = {'text', 'availability', 'available_from_scene_id'}
 MAX_CHANGES = 100
 OTHER_NAME_LABEL = {'uk': "Інше ім'я", 'en': 'Other name'}
@@ -33,9 +34,10 @@ def _text(value, what: str, number: int) -> str:
 
 def _availability(entry: dict, change: dict, number: int) -> None:
     if 'availability' in change:
-        if change['availability'] not in AVAILABILITY:
+        availability = 'book_start' if change['availability'] == OLD_STATE else change['availability']
+        if availability not in AVAILABILITY:
             raise ChangeError(f'Зміна {number}: availability — одне з {", ".join(AVAILABILITY)}')
-        entry['availability'] = change['availability']
+        entry['availability'] = availability
     if 'available_from_scene_id' in change:
         entry['available_from_scene_id'] = change['available_from_scene_id']
     if entry['availability'] != 'from_scene':
@@ -45,7 +47,7 @@ def _availability(entry: dict, change: dict, number: int) -> None:
 
 
 def _new_entry(change: dict, number: int) -> dict:
-    entry = {'id': None, 'text': _text(change.get('text'), 'text', number), 'availability': 'unclassified',
+    entry = {'id': None, 'text': _text(change.get('text'), 'text', number), 'availability': 'book_start',
              'available_from_scene_id': None, 'origin': 'author', 'sources': []}
     _availability(entry, change, number)
     return entry
@@ -73,8 +75,8 @@ def _marker_prefix(line: str) -> str:
 
 
 def keep_old_name(card: dict, old: str, language: str) -> None:
-    """CHARACTER-NAMES: the old card name joins the first «Інше ім'я:» line of a timeless or unclassified entry, or a new
-    timeless entry. A from_scene marker is left alone: it sets the name used from a scene on."""
+    """CHARACTER-NAMES: the old card name joins the first «Інше ім'я:» line of an entry that is not tied to a scene,
+    or a new timeless entry. A from_scene marker is left alone: it sets the name used from a scene on."""
     record = CharacterRecord.model_validate({**card, 'id': card.get('id') or 'new',
                                              'entries': [{**entry, 'id': entry.get('id') or f'new{i}'} for i, entry in enumerate(card['entries'])]})
     if name_key(old) in {name_key(name) for name in card_names(record)[1:]}:

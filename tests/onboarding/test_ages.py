@@ -67,6 +67,7 @@ def test_write_ages_appends_line(app):
     cards = {card['id']: card for card in read_character_material(repo, story.id)['cards']}
     texts = [item['text'] for item in cards[ids['Оля']]['entries']]
     assert texts == ['Доглядачка маяка.', 'Вік: дорослий']
+    assert cards[ids['Оля']]['entries'][1]['availability'] == 'book_start'
     assert [item['text'] for item in cards[ids['Петро']]['entries']] == ['Рибалка.', 'Вік: 16']
     assert ages(repo, repo.get_story(story.id), scenes)['missing'] == []
 

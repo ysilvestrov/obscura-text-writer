@@ -1,4 +1,6 @@
 """EXPORT-001-S06: a readable Markdown file with the current plan and characters."""
+import json
+
 import pytest
 from storygen.application.plan_export import plan_markdown
 from storygen.authoring.imports import SourceFile, import_sources
@@ -242,3 +244,21 @@ def test_repeated_walls_keep_the_spelling_of_the_card_itself(tmp_path):
             entry = cards[path].entries[0].model_copy(update={'id': entry_id})
             db.execute('UPDATE story_locations SET payload=? WHERE id=?', (cards[path].model_copy(update={'entries': [entry]}).model_dump_json(), cards[path].id))
     assert places_section(repo, story) == '### Дім / Кухня\n\n- стіни: білі\n'
+
+
+@pytest.mark.req('EXPORT-001')
+@pytest.mark.parametrize('language,notes', [('uk', ('позачасово', 'від сцени 1: Перша')), ('en', ('timeless', 'from scene 1: Перша'))])
+def test_the_category_of_a_character_detail_is_noted(tmp_path, language, notes):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Категорії', language=language))
+    scene = repo.create_scene(story.id, SceneCreate(title='Перша'))
+    entry = lambda id, text, availability, **more: dict(id=id, text=text, origin='author', sources=[], availability=availability,
+                                                        **{'available_from_scene_id': None, **more})
+    cards = [dict(schema_version=2, id='A', name='Анна', entries=[
+        entry('e1', 'Родом із порту.', 'timeless', inherited={'story_id': 'first', 'number': 1}),
+        entry('e2', 'Мовчазна.', 'timeless'), entry('e3', 'Їй тридцять.', 'book_start'),
+        entry('e4', 'Має шрам.', 'from_scene', available_from_scene_id=scene.id)])]
+    version = repo.save_version(story.id, None, 'character_cards', json.dumps(cards), [])
+    repo.publish_story_material(story.id, 'characters_version_id', version.id, repo.get_story(story.id).revision)
+    text = plan_markdown(repo, story.id)[1].decode('utf-8')
+    assert (f'### Анна\n\n- Родом із порту.\n- Мовчазна. ({notes[0]})\n- Їй тридцять.\n- Має шрам. ({notes[1]})\n') in text

@@ -99,7 +99,7 @@ def _named_card(repo, sources: list, card_id: str):
 
 
 def _author_entry(text: str, **fields) -> CharacterEntry:
-    return CharacterEntry(id=new_id(), text=text, availability='timeless', origin='author', **fields)
+    return CharacterEntry(id=new_id(), text=text, availability='book_start', origin='author', **fields)
 
 
 def _edited_fields(before: str, after: str) -> tuple[str, bool]:

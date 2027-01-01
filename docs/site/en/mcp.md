@@ -245,7 +245,7 @@ The chat can fill in the publication card, add an author signature, set a cover 
 
 ## Character cards from the chat
 
-The chat can read the [character cards](characters.md) and change them: rename a character, add a card or an entry, change the text or availability of an entry ("Starting from a scene" and so on), remove an entry.
+The chat can read the [character cards](characters.md) and change them: rename a character, add a card or an entry, change the text or the time of an entry ("At the start of a scene" and so on), remove an entry.
 
 - First the chat shows what will change: the name before → after and which entries are added, changed or removed. It writes only after your consent. If the cards or the story were changed after the chat read them, the write is refused with code 409, and the chat has to read the cards again.
 - When a character is renamed, the old name stays in an "Other name:" line, so scene plans with the old name keep working. The chat can remove it later, once it has rewritten the plans. While a plan ("Who takes part:", "Narrator:") or a card ("Knows:") still uses the old name, the chat cannot write that change and names those places.

@@ -14,7 +14,7 @@ The **Filter by name** field next to the buttons keeps only the cards whose titl
 
 In a book of a [series](series.md), cards of earlier books that the plan of this book does not mention are hidden at first: the character is in no scene’s cast, is not a narrator and is not the main character of an arc. **Show characters of earlier books outside the plan** shows them while the page is open; the number beside it tells how many there are. A card with a detail you added yourself is never hidden. **Filter by name** finds hidden cards too.
 
-A warning, for example about unmarked details, stays under the buttons while you edit. Press a name in it to go to the card. If two cards have the same name, an identifier appears under the name: put it in the participants line of the plan instead of the name to point to that card.
+A warning, for example about shared names, stays under the buttons while you edit. If two cards have the same name, an identifier appears under the name: put it in the participants line of the plan instead of the name to point to that card.
 
 ## Character and place search in the prose
 
@@ -42,11 +42,13 @@ This search does not propose the lasting setting of places (floor, walls, furnit
 
 ## When a character appears
 
-For each entry choose:
+For each entry choose when it is true:
 
-- **From the beginning**: the model knows it in every scene;
-- **Starting from a scene**: only from the chosen scene;
-- **Timing unverified**: the entry is visible with a warning.
+- **Timeless — always true**: appearance, character, voice, habits;
+- **At the start of the book**: how the character is before the first scene: age, relationships, goal, occupation. Describe a character who appears later the same way: the model knows that the description is old and that later events outweigh it;
+- **At the start of a scene**: a change from the chosen scene on (an injury, a new job, other relationships) or a secret revealed in it. Before that scene the model does not see the entry; from it on, the entry outweighs the earlier ones.
+
+A new entry starts as the start of the book. Entries of earlier versions with the status "Timing unverified" became the start of the book too; mark the timeless ones among them yourself if you like. After the update, finished briefs and drafts do not change, but the next **Scene** run may write them again, because the request to the model is different.
 
 **What the Scribe will see** shows which entries reach the context of the chosen scene, with no model call and without saving. After you reorder scenes, availability follows the new order.
 
@@ -57,7 +59,7 @@ For each entry choose:
 If a character goes by several names, list the other names in a card entry with a line such as `Other name: Boss` (also `Other names:`, `Also known as:`, `AKA:`, or the Ukrainian «Інше ім’я:», «Інші імена:», «Також відомий як:»). Separate several names with commas.
 
 - Plans recognise the character by the card name and by every other name: in the scene cast, `Knows:`, the narrator line and `Protagonist:`.
-- To have the character called differently from some scene on, set the entry with the line `Other name: John` to **Starting from a scene**. From that scene the models call the character John and see the earlier names: "John (also: Boss)". Obscura does not insert the name John into earlier scenes; your own text in plans or other entries goes as written.
+- To have the character called differently from some scene on, set the entry with the line `Other name: John` to **At the start of a scene**. From that scene the models call the character John and see the earlier names: "John (also: Boss)". Obscura does not insert the name John into earlier scenes; your own text in plans or other entries goes as written.
 - An entry without a first scene only adds a name; it does not change what the character is called.
 - A card name wins over another card's other name: with the cards "Aya" and "Aya-bot" whose entry says `Other name: Aya`, "Aya" in a plan means the card "Aya". The Characters page and the import result point this out.
 - If two cards share a card name, or two cards share an other name, the page and the import result show a warning, and a plan using that name asks you to clarify the cast.

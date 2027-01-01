@@ -4,9 +4,9 @@
     {
       "id": "CHARACTER-TIME-S01",
       "requirement": "CHARACTER-TIME",
-      "scope": "Ранні сцени та непозначені описи. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "scope": "Ранні сцени й стан на початок книги. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
-        "tests/characters/test_character_projection.py::test_future_fact_excluded_until_its_stable_scene_and_unknown_warns"
+        "tests/characters/test_character_projection.py::test_future_fact_excluded_until_its_stable_scene"
       ]
     },
     {
@@ -53,14 +53,32 @@
         "tests/characters/test_outside_plan.py::test_the_narrator_line_of_the_plan_wins_over_the_field",
         "tests/characters/test_outside_plan.py::test_the_protagonist_of_an_arc_is_in_the_plan",
         "tests/characters/test_outside_plan.py::test_a_card_with_an_ambiguous_name_is_not_listed",
-        "tests/characters/test_outside_plan.py::test_unmarked_cards_keep_their_order",
-        "tests/characters/test_outside_plan.py::test_the_page_gets_the_lists_on_load_and_on_save",
+        "tests/characters/test_outside_plan.py::test_the_page_gets_the_list_on_load_and_on_save",
         "tests/mcp/test_bridge_characters.py::test_the_chat_gets_no_page_fields",
         "tests/web/test_characters_find.py::test_which_cards_the_page_hides_and_which_share_a_name"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#characters-outside",
         "reason": "Перемикач, банер, фокус і геометрія потребують браузера; автоматизована процедура Playwright."
+      }
+    },
+    {
+      "id": "CHARACTER-TIME-S06",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Три категорії: точні заголовки обома мовами, порядок і номери сцен, пізній герой, читання колишнього стану, повтор етапу, попередження без карток.",
+      "tests": [
+        "tests/characters/test_character_projection.py::test_each_category_has_its_heading_from_the_oldest_to_the_newest",
+        "tests/characters/test_character_projection.py::test_moved_scenes_give_the_headings_their_new_numbers",
+        "tests/characters/test_character_projection.py::test_a_character_first_met_later_still_gets_the_start_of_the_book",
+        "tests/characters/test_character_models.py::test_legacy_card_tells_the_start_of_the_book_without_rewriting_text",
+        "tests/characters/test_character_models.py::test_the_old_state_is_read_as_the_start_of_the_book",
+        "tests/characters/test_character_models.py::test_saving_an_old_card_untouched_changes_no_card_and_no_old_bytes",
+        "tests/generation/test_character_context.py::test_a_finished_stage_of_the_old_headings_is_written_again_once",
+        "tests/web/test_character_availability.py::test_the_page_says_that_an_undivided_description_reaches_no_scene"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#characters-times",
+        "reason": "Вибір категорії, сцени й підказка потребують браузера; автоматизована процедура Playwright."
       }
     }
   ]

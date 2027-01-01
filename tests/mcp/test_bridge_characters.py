@@ -98,7 +98,7 @@ def test_add_character_and_entry_from_scene(tmp_path):
 
 def test_keep_old_name_joins_an_existing_marker_line_with_its_markup():
     cards = [{'id': 'c1', 'name': 'Анна', 'entries': [
-        {'id': 'e1', 'text': 'Доглядачка.\n- **Також відома як:** —', 'availability': 'unclassified', 'available_from_scene_id': None,
+        {'id': 'e1', 'text': 'Доглядачка.\n- **Також відома як:** —', 'availability': 'book_start', 'available_from_scene_id': None,
          'origin': 'author', 'sources': []}]}]
     after = apply_changes(cards, [{'op': 'rename', 'character_id': 'c1', 'name': 'Ганна'}], 'uk')
     assert after[0]['entries'][0]['text'] == 'Доглядачка.\n- **Також відома як:** Анна' and len(after[0]['entries']) == 1
@@ -107,7 +107,7 @@ def test_keep_old_name_joins_an_existing_marker_line_with_its_markup():
     assert cards[0]['name'] == 'Анна'  # the input is not modified
     assert describe(cards, after) == [{'character_id': 'c1', 'name': 'Ганна', 'name_was': 'Анна', 'entries_changed': [
         {'entry_id': 'e1', 'text_was': 'Доглядачка.\n- **Також відома як:** —', 'text': 'Доглядачка.\n- **Також відома як:** Анна',
-         'availability': 'unclassified', 'available_from_scene_id': None}]}]
+         'availability': 'book_start', 'available_from_scene_id': None}]}]
 
 
 def test_set_entry_leaving_from_scene_clears_the_scene_and_bad_changes_name_their_number():
@@ -158,3 +158,24 @@ def test_dependent_scenes_need_the_authors_answer_and_only_yes_unchecks_them(tmp
 def test_the_chat_gets_no_page_fields(tmp_path):
     _, _, server, story = story_with_cards(tmp_path)
     assert list(read(server, story)) == ['story_id', 'revision', 'cards', 'scenes', 'warnings']
+
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_the_old_state_from_a_chat_means_the_start_of_the_book():
+    cards = [{'id': 'c1', 'name': 'Анна', 'entries': [{'id': 'e1', 'text': 'Вдова.', 'availability': 'timeless',
+                                                        'available_from_scene_id': None, 'origin': 'author', 'sources': []}]}]
+    after = apply_changes(cards, [
+        {'op': 'set_entry', 'character_id': 'c1', 'entry_id': 'e1', 'availability': 'unclassified'},
+        {'op': 'set_entry', 'character_id': 'c1', 'text': 'Вік: 30'},
+        {'op': 'set_entry', 'character_id': 'c1', 'text': 'Мовчазна.', 'availability': 'timeless'}], 'uk')
+    assert [entry['availability'] for entry in after[0]['entries']] == ['book_start', 'book_start', 'timeless']
+    assert describe(cards, after)[0]['entries_changed'] == [
+        {'entry_id': 'e1', 'text_was': 'Вдова.', 'text': 'Вдова.', 'availability': 'book_start', 'available_from_scene_id': None}]
+
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_an_unknown_state_is_refused_with_the_three_valid_ones():
+    cards = [{'id': 'c1', 'name': 'Анна', 'entries': []}]
+    with pytest.raises(ChangeError) as refused:
+        apply_changes(cards, [{'op': 'set_entry', 'character_id': 'c1', 'text': 'Вдова.', 'availability': 'always'}], 'uk')
+    assert str(refused.value) == 'Зміна 1: availability — одне з timeless, book_start, from_scene'

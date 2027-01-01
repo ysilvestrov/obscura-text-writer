@@ -599,7 +599,9 @@
       "scope": "update_characters: нова картка й відомість from_scene з origin author; вихід із from_scene очищає сцену. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/mcp/test_bridge_characters.py::test_add_character_and_entry_from_scene",
-        "tests/mcp/test_bridge_characters.py::test_set_entry_leaving_from_scene_clears_the_scene_and_bad_changes_name_their_number"
+        "tests/mcp/test_bridge_characters.py::test_set_entry_leaving_from_scene_clears_the_scene_and_bad_changes_name_their_number",
+        "tests/mcp/test_bridge_characters.py::test_the_old_state_from_a_chat_means_the_start_of_the_book",
+        "tests/mcp/test_bridge_characters.py::test_an_unknown_state_is_refused_with_the_three_valid_ones"
       ]
     },
     {
