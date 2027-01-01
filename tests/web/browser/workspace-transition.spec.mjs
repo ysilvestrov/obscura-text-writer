@@ -647,3 +647,194 @@ test('a book without scenes opens its editor once the script runs',async({page,r
     await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
   }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
+
+// WORKSPACE-TRANSITION-S06 (#803): an opened draft takes the caret once its comments are read; an author who went
+// elsewhere meanwhile keeps the focus and every key typed there.
+const prose=page=>page.locator('.rich-text-surface .ProseMirror');
+const caretUrl=book=>`/stories/${book.story_id}?scene=${book.scene_id}&material=draft`;
+const commentsRead=page=>expect(page.locator('#author-general')).toBeEnabled();
+const refreshStory=page=>page.evaluate(()=>import('/static/editor.js').then(module=>module.refresh()));
+async function caretBook(request){
+  const fixture=await(await request.post('/test-draft-writer')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await saveMaterial(request,fixture.scene_id,'draft','Перша чернетка.');await saveMaterial(request,second.id,'draft','Друга чернетка.');
+  return {...fixture,second_id:second.id};
+}
+// Holds the answers to `pattern`; `asked` resolves with the first request, `release` lets every one through.
+async function hold(page,pattern){
+  let release,ask;const gate=new Promise(resolve=>{release=resolve}),asked=new Promise(resolve=>{ask=resolve});
+  await page.route(pattern,async route=>{ask();await gate;await route.continue()});
+  return {asked,release};
+}
+async function openDraft(page,book){await page.goto(caretUrl(book));await opened(page,'draft');await commentsRead(page)}
+async function budgetField(page){
+  await page.locator('#run-options summary').click();
+  const field=page.locator('#run-budget');await field.fill('');return field;
+}
+
+test('a page opened on the draft puts the caret into the text',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await expect(prose(page)).toBeFocused();
+  await page.keyboard.type('Я');
+  await expect(prose(page)).toHaveText('ЯПерша чернетка.');
+});
+
+test('a click on the draft tab puts the caret into the text',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await tab(page,'plan').click();await opened(page,'plan');
+  await tab(page,'draft').click();await opened(page,'draft');await commentsRead(page);
+  await expect(prose(page)).toBeFocused();
+  await page.keyboard.type('Я');
+  await expect(prose(page)).toHaveText('ЯПерша чернетка.');
+});
+
+test('a scene chosen by click or Enter puts the caret into its draft',async({page,request})=>{
+  test.skip(test.info().project.name==='mobile','the scene list is replaced by a picker on narrow screens');
+  await openDraft(page,await caretBook(request));
+  await page.locator('#scene-list .scene-item').nth(1).click();
+  await expect(prose(page)).toHaveText('Друга чернетка.');await commentsRead(page);
+  await expect(prose(page)).toBeFocused();
+  await page.locator('#scene-list .scene-item').nth(0).focus();await page.keyboard.press('Enter');
+  await expect(prose(page)).toHaveText('Перша чернетка.');await commentsRead(page);
+  await expect(prose(page)).toBeFocused();
+});
+
+test('the scene picker of a narrow screen keeps the focus out of the text',async({page,request})=>{
+  test.skip(test.info().project.name!=='mobile','desktop has the scene list');
+  await openDraft(page,await caretBook(request));
+  await page.locator('#scene-select-mobile').focus();
+  await chooseScene(page,1);
+  await expect(prose(page)).toHaveText('Друга чернетка.');await commentsRead(page);
+  await expect(page.locator('#scene-select-mobile')).toBeFocused();
+});
+
+test('try again puts the caret into the draft',async({page,request})=>{
+  const book=await caretBook(request);
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(caretUrl(book));
+    await page.locator('.material-load-failure button').click();
+    await opened(page,'draft');await commentsRead(page);
+    await expect(prose(page)).toBeFocused();
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+test('a click on the text that is still locked puts the caret into it',async({page,request})=>{
+  const book=await caretBook(request),comments=await hold(page,'**/api/scenes/*/comments*');
+  try{
+    await page.goto(caretUrl(book));await comments.asked;
+    await prose(page).click();
+    comments.release();await commentsRead(page);
+    await expect(prose(page)).toBeFocused();
+  }finally{comments.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+test('a draft whose comments cannot be read takes no caret',async({page,request})=>{
+  const book=await caretBook(request);
+  await page.route('**/api/scenes/*/comments*',route=>route.fulfill({status:500,json:{detail:'Synthetic comments failure'}}));
+  try{
+    await page.goto(caretUrl(book));
+    await expect(page.getByText('Synthetic comments failure')).toHaveCount(1);
+    await expect(prose(page)).not.toBeFocused();
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+for(const [name,pattern] of [['story','**/api/stories/*'],['comments','**/api/scenes/*/comments*']])
+  test(`keys typed in a field while the ${name} loads stay in the field`,async({page,request})=>{
+    const book=await caretBook(request),answer=await hold(page,pattern);
+    try{
+      await page.goto(caretUrl(book));await answer.asked;
+      const field=await budgetField(page);
+      await page.keyboard.type('12');
+      answer.release();await opened(page,'draft');await commentsRead(page);
+      await page.keyboard.type('34');
+      await expect(field).toHaveValue('1234');
+      await expect(prose(page)).toHaveText('Перша чернетка.');
+    }finally{answer.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+  });
+
+test('a field visited during the load cancels the caret for good',async({page,request})=>{
+  const book=await caretBook(request),comments=await hold(page,'**/api/scenes/*/comments*');
+  try{
+    await page.goto(caretUrl(book));await comments.asked;
+    const field=await budgetField(page);await field.blur();
+    comments.release();await commentsRead(page);
+    await expect(page.locator('body')).toBeFocused();
+  }finally{comments.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+test('a new version of the draft returns the caret only to the text it was in',async({page,request})=>{
+  const book=await caretBook(request);await openDraft(page,book);
+  await expect(prose(page)).toBeFocused();
+  await saveMaterial(request,book.scene_id,'draft','Друга версія.');await refreshStory(page);
+  await expect(prose(page)).toHaveText('Друга версія.');await commentsRead(page);
+  await expect(prose(page)).toBeFocused();
+  const field=await budgetField(page);
+  await saveMaterial(request,book.scene_id,'draft','Третя версія.');await refreshStory(page);
+  await expect(prose(page)).toHaveText('Третя версія.');await commentsRead(page);
+  await expect(field).toBeFocused();
+  await field.blur();
+  await saveMaterial(request,book.scene_id,'draft','Четверта версія.');await refreshStory(page);
+  await expect(prose(page)).toHaveText('Четверта версія.');await commentsRead(page);
+  await expect(page.locator('body')).toBeFocused();
+});
+
+test('new comments return the caret to its place in the text',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await expect(prose(page)).toBeFocused();
+  // The comment button needs a selection: once it is enabled, the editor knows the selected letter.
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.getByRole('button',{name:'Comment selection',exact:true})).toBeEnabled();
+  const comments=await hold(page,'**/api/scenes/*/comments*');
+  try{
+    await page.evaluate(()=>document.dispatchEvent(new Event('draft-comments-changed')));await comments.asked;
+    comments.release();await commentsRead(page);
+    await expect(prose(page)).toBeFocused();
+    await page.keyboard.type('|');
+    await expect(prose(page)).toHaveText('|ерша чернетка.');
+  }finally{comments.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+test('an open comment that new comments close returns the caret to the text',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await expect(prose(page)).toBeFocused();
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.getByRole('button',{name:'Comment selection',exact:true}).click();
+  const popup=page.locator('#author-comment-popover:popover-open');
+  await expect(popup.locator('textarea')).toBeFocused();
+  await page.evaluate(()=>document.dispatchEvent(new Event('draft-comments-changed')));
+  await expect(popup).toHaveCount(0);await commentsRead(page);
+  await expect(prose(page)).toBeFocused();
+});
+
+test('a version that arrives while the comments are read keeps the caret of the opening',async({page,request})=>{
+  const book=await caretBook(request),comments=await hold(page,'**/api/scenes/*/comments*');
+  try{
+    await page.goto(caretUrl(book));await comments.asked;
+    await saveMaterial(request,book.scene_id,'draft','Друга версія.');await refreshStory(page);
+    await expect(prose(page)).toHaveText('Друга версія.');
+    comments.release();await commentsRead(page);
+    await expect(prose(page)).toBeFocused();
+  }finally{comments.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
+test('a draft shown by another action leaves the focus alone',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await tab(page,'plan').click();await opened(page,'plan');
+  await page.evaluate(()=>{document.activeElement.blur();return import('/static/workspace-commands.js').then(module=>module.invokeWorkspaceCommand('show','draft'))});
+  await opened(page,'draft');await commentsRead(page);
+  await expect(page.locator('body')).toBeFocused();
+});
+
+test('an arrow key on the tabs does not take the focus back from a field',async({page,request})=>{
+  await openDraft(page,await caretBook(request));
+  await tab(page,'brief').click();await opened(page,'brief');
+  const field=await budgetField(page),versions=await hold(page,'**/api/versions/*');
+  try{
+    await tab(page,'brief').focus();await page.keyboard.press('ArrowRight');await versions.asked;
+    await field.focus();
+    versions.release();await opened(page,'draft');await commentsRead(page);
+    await page.keyboard.type('12');
+    await expect(field).toHaveValue('12');
+  }finally{versions.release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});

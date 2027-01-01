@@ -140,6 +140,7 @@ export function createTextEditor(element){
     /** Replaces the plain-text buffer as typing would: the input handlers run and the saved baseline stays. */
     replaceText(text){if(engine)return;element.value=text;emit();},
     visible(value){shown=Boolean(value);visibility();},
+    hasFocus(){const node=element.ownerDocument?.activeElement;return !!node&&(node===element||!!host?.contains(node))},
     focus:()=>engine?engine.focus():element.focus(),
     /** Selects and shows the quote; false when the text does not hold it. */
     selectQuote(quote){

@@ -64,6 +64,18 @@
         "procedure": "docs/verification/manual.md#workspace-transition",
         "reason": "Покрито лише Playwright case tests/web/browser/workspace-position.spec.mjs, переліченим у процедурі; check_docs.py індексує лише pytest, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "WORKSPACE-TRANSITION-S06",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "Дозвіл поставити курсор (draft-caret.js): хто його дає, що скасовує, успадкування наступною версією; у браузері — відкриття, клік, «Спробувати ще», друк в іншому полі під час завантаження, нова версія, нові зауваження, стрілки.",
+      "tests": [
+        "tests/web/test_workspace_transition.py::test_draft_caret_claim_of_an_opening"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-transition.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

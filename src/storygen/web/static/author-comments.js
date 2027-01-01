@@ -2,6 +2,7 @@ import {t,uiText,uiAttr,diagnostic} from './i18n.js';
 import {notePayload,notesFingerprint,instructionLimit} from './comment-state.js';
 import {state,textEditor,registerAuthorComments} from './editor.js';
 import {api,notice} from './api.js';
+import {draftCaret} from './draft-caret.js';
 
 export function mountAuthorComments({host,state,editor,api,notice,document}){
   const node=(tag,key)=>{const element=document.createElement(tag);if(key)uiText(element,'textContent',()=>t(key));return element;};
@@ -207,9 +208,11 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   editor.onTransaction(()=>{if(ready&&!loading&&!locked)render();});
   // Nothing of the previous scene stays in the frame: neither the notes nor the list of its fragments.
   function clear(){instructions=new Map();stored=new Set();closed=new Map();general.value='';list.replaceChildren();details.hidden=true;}
-  async function load({focus=true}={}){
+  async function load(){
     const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;clear();
-    close();if(focus)editor.focus();  // the draft is in: the author can go on typing (an arrow key on the tab list takes it back)
+    // S06: a locked editor cannot keep the focus, so the caret waits for the comments. An open comment counts as the text.
+    if(editor.hasFocus()||popup.contains(document.activeElement))draftCaret.hold();
+    draftCaret.take();close();
     editor.readOnly(true);controls();uiText(status,'textContent',()=>t('comments.loading'));
     try{
       const data=await api(`/api/scenes/${state.scene.id}/comments`);
@@ -221,10 +224,10 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       editor.setComments(data.comment_set);
       baseline=notesFingerprint(capturePayload());lastWorking=baseline;ready=true;
     }catch(reason){if(requestEpoch===epoch&&active()&&captured===key())status.textContent=diagnostic(reason.message);}
-    finally{if(requestEpoch===epoch&&active()&&captured===key()){loading=false;editor.readOnly(locked);if(ready){document.querySelector('#save-text').disabled=false;render();document.dispatchEvent(new CustomEvent('editor-state-changed'));}else controls();}}
+    finally{if(requestEpoch===epoch&&active()&&captured===key()){loading=false;editor.readOnly(locked);if(ready){document.querySelector('#save-text').disabled=false;render();document.dispatchEvent(new CustomEvent('editor-state-changed'));}else controls();if(ready&&!locked)draftCaret.place(editor.focus);else draftCaret.forbid();}}
   }
   function sync(){
-    if(!active()){if(context!==null){epoch++;context=null;ready=false;loading=false;clear();close();}
+    if(!active()){if(context!==null){draftCaret.release();epoch++;context=null;ready=false;loading=false;clear();close();}
       uiText(status,'textContent',()=>t(state.loadFailed?'workspace.load_failed':'comments.loading'));controls();return;
     }
     if(context!==key()){void load();return;}
@@ -232,7 +235,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   }
   for(const event of ['editor-state-changed','scene-selected','story-refreshed'])document.addEventListener(event,sync);
   // LITERARY-EDITOR: a review wrote new notes on the same version. Unsaved work stays; its Save then meets the notes conflict.
-  document.addEventListener('draft-comments-changed',()=>{if(active()&&ready&&!loading&&!locked&&!dirty())void load({focus:false});});
+  document.addEventListener('draft-comments-changed',()=>{if(active()&&ready&&!loading&&!locked&&!dirty())void load();});
   const controller={
     capture(){
       if(!active()||!ready||loading||context!==key())throw new Error(t('comments.wait_loading'));
