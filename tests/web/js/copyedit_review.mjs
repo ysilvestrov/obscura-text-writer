@@ -163,6 +163,27 @@ const autoShown=async decisions=>{
 const byChain={selected_indices:[0,1],mode:'auto'},byAuthor={selected_indices:[0],mode:'manual'};
 assert.deepEqual([await autoShown([byChain]),await autoShown([byChain,byAuthor]),await autoShown([])],[1,0,0]);
 
+// DRAFT-CHAIN-S01: the page may read the proposal just before the chain accepts it. The next read shows that decision, not
+// the empty boxes of the first one; without a new decision the author's own boxes stay, and so does an open field.
+{
+  const host=new Element('div'),chainState={scene:{id:'s'},dirty:false};let decisions=[];
+  const panel=mountCopyeditReview({host,state:chainState,api:async(url,options)=>url.endsWith('/copyedits')?groupedApi(url,options):{...groupedPreview,decisions},json:()=>({}),notice:()=>{},onApplied:async()=>{}});
+  const nodes=()=>descendants(host),box=()=>nodes().find(e=>e.tagName==='input');
+  const shown=()=>[box().checked,nodes().filter(e=>e.textContent==='Прийнято автоматично'&&!e.hidden).length];
+  await panel.reload();assert.deepEqual(shown(),[false,0]);
+  decisions=[byChain];await panel.reload();assert.deepEqual(shown(),[true,1]);
+  box().checked=false;box().onchange();await panel.reload();assert.deepEqual(shown(),[false,1]);
+}
+{
+  const host=new Element('div');let decisions=[];
+  const panel=mountCopyeditReview({host,state:{scene:{id:'s'},dirty:false},api:async(url,options)=>url.endsWith('/copyedits')?groupedApi(url,options):{...groupedPreview,decisions},json:()=>({}),notice:()=>{},onApplied:async()=>{}});
+  const field=()=>descendants(host).find(e=>e.tagName==='textarea');
+  await panel.reload();
+  descendants(host).find(e=>e.className==='copyedit-icon-button').onclick();
+  field().value='Вона пішла.';field().oninput();
+  decisions=[byChain];await panel.reload();assert.equal(field().value,'Вона пішла.');
+}
+
 // Historical partial acceptance stays visible but cannot be silently expanded or republished.
 groupedPreview.decisions=[{selected_indices:[0]}];
 const historicalHost=new Element('div'),historicalPanel=mountCopyeditReview({host:historicalHost,state:groupedState,api:groupedApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{}});

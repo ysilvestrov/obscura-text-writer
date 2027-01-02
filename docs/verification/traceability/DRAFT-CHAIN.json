@@ -15,7 +15,8 @@
         "tests/web/test_draft_chain_api.py::test_a_chain_goes_from_its_preview_to_the_end",
         "tests/web/test_draft_chain_ui.py::test_the_page",
         "tests/web/test_draft_chain_ui.py::test_story_page_has_the_item_and_the_dialog",
-        "tests/web/test_draft_chain_api.py::test_the_history_names_the_versions_the_chain_accepted"
+        "tests/web/test_draft_chain_api.py::test_the_history_names_the_versions_the_chain_accepted",
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
       ]
     },
     {
