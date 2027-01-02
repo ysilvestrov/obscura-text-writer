@@ -88,7 +88,8 @@ def render(root,lang,slug,slugs,landing=False):
 
 # WAITLIST-001: a page marked `"form": "waitlist"` in the manifest gets this form after its markdown, and only
 # that page loads Turnstile. Raw HTML in markdown is escaped, so the builder owns the fragment and its texts.
-TURNSTILE_SCRIPT='<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'
+# No `async`: deferred scripts run in page order, so visits.js has set the widget's label before this one draws it.
+TURNSTILE_SCRIPT='<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>'
 PRIVACY_MAIL='<a href="mailto:privacy@obscurawriter.com">privacy@obscurawriter.com</a>'
 WAITLIST_TEXT={
     'uk':{'title':'Повідомити мене','email':'Електронна пошта',
@@ -177,12 +178,36 @@ def survey_settings(manifest):
     return section
 
 
+# WAITLIST-001-S25: visits.js counts opens; only the home page and the form page carry it.
+VISITS_SCRIPT='visits.js'
+
+
+def visits_script(manifest,lang,step):
+    endpoint=waitlist_settings(manifest)['action'].rstrip('/')+'/visit'
+    return (f'<script src="{"" if lang=="uk" else "../"}{VISITS_SCRIPT}" defer data-endpoint="{html.escape(endpoint,quote=True)}" '
+            f'data-step="{step}"></script>\n')
+
+
+# WAITLIST-001-S26: the form names the Privacy edition its page showed, so the Worker need not guess it by time.
+EDITION={'uk':re.compile(r'^Редакція від (\d{2})\.(\d{2})\.(\d{4})\.',re.MULTILINE),'en':re.compile(r'^Version of (\d{2})\.(\d{2})\.(\d{4})\.',re.MULTILINE)}
+
+
+def privacy_edition(root,manifest):
+    dates={}
+    for lang in manifest['languages']:
+        path=page_path(root,lang,'privacy');found=EDITION[lang].search(path.read_text(encoding='utf-8')) if path.is_file() else None
+        if not found:raise ValueError(f'privacy ({lang}): форма потребує дати редакції ДД.ММ.РРРР на початку сторінки')
+        dates[lang]='-'.join(reversed(found.groups()))
+    if len(set(dates.values()))!=1:raise ValueError(f'privacy: різні дати редакції: {dates}')
+    return dates[lang]
+
+
 def price_line(manifest,lang):
     prices=price_settings(manifest)
     return f'<p class="price">{html.escape(PRICE_TEXT[lang].replace("{price}",prices[lang]))}</p>\n' if prices else ''
 
 
-def waitlist_form(manifest,lang):
+def waitlist_form(manifest,lang,edition):
     esc=lambda value:html.escape(value,quote=True)
     settings=waitlist_settings(manifest);text=WAITLIST_TEXT[lang]
     consent=text['consent'].replace('{href}',esc(f'privacy.html#{WAITLIST_PRIVACY_ANCHOR[lang]}'))
@@ -193,6 +218,7 @@ def waitlist_form(manifest,lang):
             f'<form class="waitlist-form" method="post" action="{esc(settings["action"])}">\n'
             f'<input type="hidden" name="lang" value="{lang}">\n'
             '<input type="hidden" name="source" value="">\n'
+            f'<input type="hidden" name="edition" value="{edition}">\n'
             f'<label for="waitlist-email">{text["email"]}</label>\n'
             '<input id="waitlist-email" type="email" name="email" required autocomplete="email" maxlength="254">\n'
             f'<label class="waitlist-consent"><input type="checkbox" name="consent" value="yes" required> <span>{consent}</span></label>\n'
@@ -343,7 +369,8 @@ def build(root=ROOT,out=None):
     if out.resolve()==root.resolve() or (out/'.git').exists():raise ValueError(f'не той каталог виходу: {out}')
     manifest=load_manifest(root);slugs={page['slug'] for page in manifest['pages']}
     template=(root/SITE/'template.html').read_text(encoding='utf-8')
-    written=[];price_settings(manifest);survey_settings(manifest);forms=False;landing=landing_slug(manifest)
+    written=[];price_settings(manifest);survey_settings(manifest);landing=landing_slug(manifest)
+    forms=any(page_form(page) for page in manifest['pages'])
     for lang in manifest['languages']:
         folder=out if lang=='uk' else out/lang
         folder.mkdir(parents=True,exist_ok=True)
@@ -351,12 +378,14 @@ def build(root=ROOT,out=None):
             target=folder/f'{page["slug"]}.html'
             content=render(root,lang,page['slug'],slugs,landing=page['slug']==landing);scripts=''
             if page_form(page):
-                content+=price_line(manifest,lang)+waitlist_form(manifest,lang);forms=True
-                scripts=TURNSTILE_SCRIPT+'\n'+f'<script src="{"" if lang=="uk" else "../"}{WAITLIST_SCRIPT}" defer></script>\n'
+                visits=visits_script(manifest,lang,'paid')
+                content+=price_line(manifest,lang)+waitlist_form(manifest,lang,privacy_edition(root,manifest))
+                scripts=visits+f'<script src="{"" if lang=="uk" else "../"}{WAITLIST_SCRIPT}" defer></script>\n'+TURNSTILE_SCRIPT+'\n'
+            elif forms and page['slug']=='index':scripts=visits_script(manifest,lang,'home')
             target.write_text(page_html(template,manifest,lang,page['slug'],content,scripts),encoding='utf-8',newline='\n')
             written.append(target)
     badges=tuple(f'store-badge-{lang}.svg' for lang in manifest['languages']) if store_settings(manifest) else ()
-    for name in ('site.css','site.js')+ICONS+badges+(('consent.js',) if ads_settings(manifest) else ())+((WAITLIST_SCRIPT,) if forms else ()):shutil.copyfile(root/SITE/name,out/name);written.append(out/name)
+    for name in ('site.css','site.js')+ICONS+badges+(('consent.js',) if ads_settings(manifest) else ())+((WAITLIST_SCRIPT,VISITS_SCRIPT) if forms else ()):shutil.copyfile(root/SITE/name,out/name);written.append(out/name)
     images=root/IMAGES
     if images.is_dir():
         for image in sorted(p for p in images.rglob('*') if p.is_file()):

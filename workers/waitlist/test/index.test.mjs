@@ -7,16 +7,31 @@ import worker, { handle, purge, retentionCutoff, verifyTurnstile, REFUSAL } from
 const SITE = 'https://obscurawriter.com';
 
 // A D1 stand-in that keeps rows and honours the waitlist INSERT's ON CONFLICT(email) DO NOTHING.
-function fakeDb({ fail = false, failCount = false, rows = [] } = {}) {
+// `calls` and `counts` are about the list and its sign-up counter; sent forms and site opens have their own maps.
+function fakeDb({ fail = false, failCount = false, failSubmit = false, rows = [] } = {}) {
+  const add = (map, values) => {
+    map.set(values.join('|'), (map.get(values.join('|')) ?? 0) + 1);
+    return { meta: { changes: 1 } };
+  };
   const db = {
     calls: [],
     counts: new Map(),
+    submits: new Map(),
+    visits: new Map(),
     rows: new Map(rows.map((row) => [row.email, { ...row }])),
     prepare(sql) {
       return {
         bind(...values) {
           return {
             async run() {
+              if (sql.startsWith('INSERT INTO submit_counts')) {
+                if (fail || failSubmit) throw new Error('submit counter down');
+                return add(db.submits, values);
+              }
+              if (sql.startsWith('INSERT INTO visit_counts')) {
+                if (fail) throw new Error('D1 down');
+                return add(db.visits, values);
+              }
               db.calls.push([sql, values]);
               if (fail) throw new Error('D1 down');
               if (sql.startsWith('INSERT INTO signup_counts')) {
@@ -41,7 +56,7 @@ function fakeDb({ fail = false, failCount = false, rows = [] } = {}) {
 
 function env(db = fakeDb()) {
   return {
-    ALLOWED_ORIGINS: 'https://obscurawriter.com, http://localhost:8000', PRIVACY_EDITION: '2026-11-15', DB: db,
+    ALLOWED_ORIGINS: 'https://obscurawriter.com, http://localhost:8000', PRIVACY_EDITIONS: '2026-11-15, 2027-01-02', DB: db,
     SOURCES: 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube,store_app,store_trial',
   };
 }
@@ -159,6 +174,7 @@ test('S03: invalid email or missing consent gives invalid without verify or D1',
     assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-invalid', JSON.stringify(change));
     assert.equal(d.calls.length, 0, JSON.stringify(change));
     assert.equal(db.calls.length, 0, JSON.stringify(change));
+    assert.deepEqual([...db.submits], [['invalid|none|en', 1]], JSON.stringify(change));
   }
 });
 
@@ -174,6 +190,7 @@ test('S04: turnstile failure, wrong hostname or empty token gives captcha withou
     const res = await handle(form(fields), env(db), deps({ verify }));
     assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-captcha');
     assert.equal(db.calls.length, 0);
+    assert.deepEqual([...db.submits], [['captcha|none|en', 1]]);
   }
 });
 
@@ -183,6 +200,7 @@ test('S05: refusals are plain text without redirect', async () => {
     [405, form(GOOD, { method: 'GET' })],
     [405, form(GOOD, { method: 'PUT' })],
     [405, form(GOOD, { path: '/other' })],
+    [405, form(GOOD, { path: '/visit/' })],
     [403, form(GOOD, { origin: null })],
     [403, form(GOOD, { origin: 'null' })],
     [403, form(GOOD, { origin: 'https://www.obscurawriter.com' })],
@@ -203,6 +221,7 @@ test('S05: refusals are plain text without redirect', async () => {
     assert.equal(await res.text(), REFUSAL);
     assert.equal(d.calls.length, 0);
     assert.equal(db.calls.length, 0);
+    assert.equal(db.submits.size, 0);
   }
 });
 
@@ -214,14 +233,14 @@ test('S05: the refusal text names privacy@ in both languages', () => {
 
 test('S06: D1 or network failure gives error and logs no address', async () => {
   const runs = [
-    [fakeDb({ fail: true }), undefined, 'Error'],
-    [fakeDb(), () => { throw new TypeError('fetch failed'); }, 'TypeError'],
+    [fakeDb({ fail: true }), undefined, { state: 'error', error: 'Error', submit: 'Error' }],
+    [fakeDb(), () => { throw new TypeError('fetch failed'); }, { state: 'error', error: 'TypeError' }],
   ];
-  for (const [db, verify, name] of runs) {
+  for (const [db, verify, entry] of runs) {
     const logs = [];
     const res = await handle(form(GOOD), env(db), deps({ verify, logs }));
     assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-error');
-    assert.deepEqual(logs, [{ state: 'error', error: name }]);
+    assert.deepEqual(logs, [entry]);
     const text = JSON.stringify(logs);
     assert.ok(!text.includes('ann@example.com'));
     assert.ok(!text.includes('"t"'));
@@ -449,5 +468,110 @@ test('S13: the variant never reaches the redirect', async () => {
     const res = await handle(form(fields), env(), deps());
     const location = res.headers.get('Location');
     assert.ok(!location.includes('variant') && !location.includes('low'), location);
+  }
+});
+
+const VISIT = { step: 'paid', lang: 'en', source: 'reddit' };
+
+test('S22: every step adds one to its UTC day, source and lang', async () => {
+  const db = fakeDb();
+  const d = deps();
+  for (const fields of [{ ...VISIT, step: 'home' }, VISIT, VISIT, { ...VISIT, step: 'form', lang: 'uk' }]) {
+    const res = await handle(form(fields, { path: '/visit' }), env(db), d);
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('Location'), null);
+  }
+  assert.deepEqual([...db.visits], [
+    ['2026-11-16|home|reddit|en', 1], ['2026-11-16|paid|reddit|en', 2], ['2026-11-16|form|reddit|uk', 1],
+  ]);
+  assert.equal(d.calls.length, 0);
+  assert.equal(db.calls.length, 0);
+  assert.equal(db.submits.size, 0);
+});
+
+test('S22: source is an allowed label, site, other or none; an unknown lang is uk', async () => {
+  const cases = [[' Reddit ', 'reddit'], [' Site ', 'site'], ['twitter', 'other'], ['none', 'other'], ['', 'none'], [undefined, 'none']];
+  for (const [source, expected] of cases) {
+    const db = fakeDb();
+    const fields = { step: 'home', lang: 'de', ...(source === undefined ? {} : { source }) };
+    await handle(form(fields, { path: '/visit' }), env(db), deps());
+    assert.deepEqual([...db.visits], [[`2026-11-16|home|${expected}|uk`, 1]], String(source));
+  }
+});
+
+test('S22: an unknown step is refused and written nowhere', async () => {
+  for (const step of ['', 'submit', 'PAID', undefined]) {
+    const db = fakeDb();
+    const logs = [];
+    const fields = { lang: 'en', ...(step === undefined ? {} : { step }) };
+    const res = await handle(form(fields, { path: '/visit' }), env(db), deps({ logs }));
+    assert.equal(res.status, 400, String(step));
+    assert.equal(await res.text(), REFUSAL);
+    assert.deepEqual(logs, [{ refused: 400 }]);
+    assert.equal(db.visits.size, 0);
+  }
+});
+
+test('S22: a foreign, mistyped or oversized request is refused as on the form', async () => {
+  const cases = [
+    [405, { method: 'GET' }], [403, { origin: null }], [403, { origin: 'https://evil.example' }],
+    [415, { type: 'application/json' }], [413, { headers: { 'Content-Length': '5000' } }],
+  ];
+  for (const [status, options] of cases) {
+    const db = fakeDb();
+    const res = await handle(form(VISIT, { ...options, path: '/visit' }), env(db), deps());
+    assert.equal(res.status, status);
+    assert.equal(db.visits.size, 0);
+  }
+});
+
+test('S22: a D1 failure still answers 204; only the failure is logged, without visitor data', async () => {
+  const logs = [];
+  const headers = { 'CF-Connecting-IP': '203.0.113.7', 'User-Agent': 'UA', Referer: 'https://example.com/x' };
+  const ok = await handle(form(VISIT, { path: '/visit', headers }), env(), deps({ logs }));
+  assert.equal(ok.status, 204);
+  assert.deepEqual(logs, []);
+  const failed = await handle(form(VISIT, { path: '/visit', headers }), env(fakeDb({ fail: true })), deps({ logs }));
+  assert.equal(failed.status, 204);
+  assert.deepEqual(logs, [{ visit: 'error', error: 'Error' }]);
+});
+
+test('S23: a sent form is counted by result, source and lang, a repeated address too', async () => {
+  const db = fakeDb();
+  const fields = { ...GOOD, source: 'reddit' };
+  await handle(form(fields), env(db), deps());
+  await handle(form(fields), env(db), deps());
+  await handle(form({ ...fields, email: 'bad', lang: 'uk' }), env(db), deps());
+  await handle(form({ ...fields, source: 'site' }), env(db), deps({ verify: () => ({ success: false }) }));
+  await handle(form(fields), env(db), deps({ verify: () => { throw new Error('down'); } }));
+  assert.deepEqual([...db.submits], [
+    ['ok|reddit|en', 2], ['invalid|reddit|uk', 1], ['captcha|other|en', 1], ['error|reddit|en', 1],
+  ]);
+});
+
+test('S23: visits=off leaves the sent form out, but the address and its sign-up are recorded', async () => {
+  const db = fakeDb();
+  const res = await handle(form({ ...GOOD, source: 'reddit', visits: 'off' }), env(db), deps());
+  assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
+  assert.equal(db.submits.size, 0);
+  assert.equal(db.rows.size, 1);
+  assert.deepEqual([...db.counts], [['reddit|none|en', 1]]);
+});
+
+test('S23: a failed count keeps the answer and logs the error class', async () => {
+  const db = fakeDb({ failSubmit: true });
+  const logs = [];
+  const res = await handle(form(GOOD), env(db), deps({ logs }));
+  assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
+  assert.equal(db.rows.size, 1);
+  assert.deepEqual(logs, [{ state: 'ok', submit: 'Error' }]);
+});
+
+test('S26: the edition the form names is stored; a missing or unknown one is the oldest', async () => {
+  const cases = [['2027-01-02', '2027-01-02'], ['2026-11-15', '2026-11-15'], [undefined, '2026-11-15'], ['', '2026-11-15'], ['2030-01-01', '2026-11-15']];
+  for (const [edition, expected] of cases) {
+    const db = fakeDb();
+    await handle(form({ ...GOOD, ...(edition === undefined ? {} : { edition }) }), env(db), deps());
+    assert.equal(db.rows.get('ann@example.com').privacy_edition, expected, String(edition));
   }
 });

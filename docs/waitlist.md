@@ -17,7 +17,7 @@
 4. Панель Cloudflare → Turnstile → **Add widget**: режим **Managed**, хости `obscurawriter.com` і `localhost`. Панель покаже публічний ключ (Site Key, починається з `0x`) і секрет (Secret Key).
 5. `database_id` і публічний ключ — не секрети: напишіть їх у PR або закомітьте в `wrangler.toml` (`database_id`) і `docs/site/site.json` (`waitlist.sitekey`). Секрет нікуди не пишіть, крім наступного кроку.
 6. `npx wrangler secret put TURNSTILE_SECRET` і вставте секрет у запит wrangler.
-7. `npx wrangler deploy` з гілки PR, а не з `main`: `PRIVACY_EDITION` у `wrangler.toml` має збігатися з редакцією «Приватності», яку покаже сайт. Розгортання саме прив'язує піддомен `waitlist.obscurawriter.com` (із сертифікатом) і щоденне видалення старих записів. Розклад cron Cloudflare приймає лише в акаунті з піддоменом `workers.dev`: якщо `deploy` пише `You need a workers.dev subdomain` (code 10063), відкрийте в панелі Cloudflare розділ **Workers & Pages** — перший візит безкоштовно створить піддомен — і повторіть `npx wrangler deploy`.
+7. `npx wrangler deploy` з гілки PR, а не з `main`: `PRIVACY_EDITIONS` у `wrangler.toml` має містити редакцію «Приватності», яку покаже сайт (остання дата), і всі попередні. Розгортання саме прив'язує піддомен `waitlist.obscurawriter.com` (із сертифікатом) і щоденне видалення старих записів. Розклад cron Cloudflare приймає лише в акаунті з піддоменом `workers.dev`: якщо `deploy` пише `You need a workers.dev subdomain` (code 10063), відкрийте в панелі Cloudflare розділ **Workers & Pages** — перший візит безкоштовно створить піддомен — і повторіть `npx wrangler deploy`.
 
 Поки ключ віджета чи `database_id` у репозиторії — заглушки, workflow сайту не публікує сайт після злиття (`check_site.py --publish`), тож мертвої форми на `obscurawriter.com` не буде.
 
@@ -54,6 +54,34 @@
 3. Записи, що прийшли між публікацією й розгортанням, мають стару дату редакції. Виправ їх: `UPDATE waitlist SET privacy_edition = '2026-12-06' WHERE privacy_edition = '2026-12-04' AND variant IS NULL AND created_at >= '<час з кроку 1, YYYY-MM-DDTHH:MM:SSZ>';` (`variant IS NULL` лишає старою дату записів із ще відкритої старої сторінки з двома цінами: ті люди погоджувалися з редакцією від 04.12). Стара сторінка, відкрита до публікації, може надіслати форму й **після** розгортання — тоді запис із варіантом отримає нову дату. Це виправляє щотижневий запит «Стара редакція для старих вкладок» нижче.
 4. Перевір наживо: [процедура](verification/manual.md#waitlist-single-price). На сторінках одна ціна, `price-test.js` не вантажиться, запис із `?utm_source=store_app` додає 1 до `store_app`.
 5. **Старт** — момент, коли ти береш знімок лічильника (запит «Знімок каналів» нижче). Запиши в журнал виконання знімок і цей час (UTC, `YYYY-MM-DDTHH:MM:SSZ`) як `<старт>`. Той самий `<старт>` — у всіх запитах нижче, тож записи за часом і приріст лічильника рахуються від однієї миті. Лічильник не обнуляй.
+
+### Лічильник відкриттів
+
+Дизайн — `docs/superpowers/specs/2027-01/2027-01-02-site-visit-counts-design.md` (WAITLIST-001-S22…S27). Сайт рахує відкриття головної й «Платної версії», показ форми та надсилання.
+
+**Розгортання** (з теки `workers/waitlist`, з гілки PR, **до** злиття):
+1. `npx wrangler d1 execute obscura-waitlist --remote --file migrations/2027-01-visit-counts.sql`.
+2. `npx wrangler deploy`.
+3. Злити PR; сайт публікується сам. [Перевірка наживо](verification/manual.md#waitlist-visits).
+
+Зі старих відкритих сторінок форма приходить без поля `edition`, і запис отримує стару редакцію; вручну нічого виправляти не треба. Відкат: прибрати з коду `/visit` і лічильник надсилань та розгорнути знову. `npx wrangler rollback` не використовуй: старий Worker ставив би всім записам стару редакцію.
+
+**Власні відкриття.** У кожному своєму браузері один раз відкрий `https://obscurawriter.com/en/paid.html?visits=off` (повернути — `?visits=on`). Очищення даних сайту скидає вимикач; приватне вікно його не пам'ятає.
+
+**Запити:**
+- Відкриття за період, за каналом:
+  `SELECT source, lang, SUM(CASE WHEN step='home' THEN n ELSE 0 END) AS home, SUM(CASE WHEN step='paid' THEN n ELSE 0 END) AS paid, SUM(CASE WHEN step='form' THEN n ELSE 0 END) AS form FROM visit_counts WHERE day >= '<від>' AND day <= '<до>' GROUP BY source, lang ORDER BY paid DESC;`
+- Надсилання за весь час (за тиждень — різниця двох знімків, бо дат тут навмисно немає):
+  `SELECT state, source, lang, n FROM submit_counts ORDER BY state, source, lang;`
+- Панель Turnstile → Analytics → «Top actions»: відкриття «Платної версії» за мітками за 7 днів; `off` — власні, `return` — повернення з результатом форми.
+
+**Як читати:**
+- переглядів допису багато, `paid` мало — не працює допис або місце;
+- `paid` є, `form` мало — не переконує сторінка;
+- `form` є, надсилань мало — заважають ціна, довіра чи сама форма;
+- багато `captcha`, `invalid` чи `error` — форма технічно зупиняє людей.
+
+Про сторінку не суди, доки холодних відкриттів `paid` менше ніж приблизно 100. `site` — перехід з іншої сторінки сайту; записи й надсилання таких людей стоять як `none`.
 
 ### Мітки посилань
 

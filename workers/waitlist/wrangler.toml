@@ -8,8 +8,9 @@ compatibility_date = "2026-11-01"
 [vars]
 ALLOWED_ORIGINS = "https://obscurawriter.com"
 RETENTION_MONTHS = "24"
-# Date of the Privacy edition the consent checkbox refers to (docs/site/uk/privacy.md).
-PRIVACY_EDITION = "2026-12-06"
+# Privacy editions the form may name in its `edition` field, oldest first; the last one is the date of
+# docs/site/uk/privacy.md. A form without the field is from a page of the first edition.
+PRIVACY_EDITIONS = "2026-12-06,2027-01-02"
 # #408: allowed utm_source values; anything else is counted as "other", an empty one as "none".
 SOURCES = "fb,fb_group,reddit,reddit_hub,reddit_wwai,reddit_lounge,reddit_bookai,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube,store_app,store_trial,rewrite"
 

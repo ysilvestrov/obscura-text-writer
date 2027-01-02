@@ -12,10 +12,11 @@ from tests.test_docs_site import ROOT, make_site
 
 ACTION='https://waitlist.obscurawriter.com/'
 TEST_KEY='1x00000000000000000000AA'
-PRIVACY={'uk':'# Приватність\n\n## Список очікування\n\nАдреса.\n','en':'# Privacy\n\n## Waitlist\n\nAddress.\n'}
+PRIVACY={'uk':'# Приватність\n\nРедакція від 02.01.2027. Текст.\n\n## Список очікування\n\nАдреса.\n',
+         'en':'# Privacy\n\nVersion of 02.01.2027. Text.\n\n## Waitlist\n\nAddress.\n'}
 
 
-def waitlist_site(root,form='waitlist',section=None,privacy=None,extra=None):
+def waitlist_site(root,form='waitlist',section=None,privacy=None,extra=None,home=False):
     """make_site plus a `paid` page with the form and a `privacy` page, pairs confirmed."""
     site=make_site(root)
     for lang in ['uk','en']:
@@ -25,9 +26,12 @@ def waitlist_site(root,form='waitlist',section=None,privacy=None,extra=None):
     paid={'slug':'paid','title':{'uk':'Платна версія','en':'Paid version'}}
     if form is not None:paid['form']=form
     manifest['pages']+=[paid,{'slug':'privacy','title':{'uk':'Приватність','en':'Privacy'}}]
+    if home:
+        for lang in ['uk','en']:(site/lang/'index.md').write_text('# Obscura\n',encoding='utf-8')
+        manifest['pages'].insert(0,{'slug':'index','title':{'uk':'Головна','en':'Home'}})
     if section!='missing':manifest['waitlist']=section or {'action':ACTION,'sitekey':TEST_KEY}
     manifest.update(extra or {})
-    shutil.copyfile(ROOT/'docs/site/waitlist.js',site/'waitlist.js')
+    for name in ['waitlist.js','visits.js']:shutil.copyfile(ROOT/'docs/site'/name,site/name)
     (site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
     for page in manifest['pages']:check_site.rehash(root,page['slug'])
     return site
@@ -287,3 +291,57 @@ def test_s19_without_an_address_the_page_is_unchanged(tmp_path):
 def test_s19_bad_survey_stops_the_build(tmp_path,survey,form,error):
     waitlist_site(tmp_path,form=form,extra={'survey':survey})
     with pytest.raises(ValueError,match=error):build(tmp_path,tmp_path/'_site')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s24_visits_script():
+    node=shutil.which('node')
+    if node is None:pytest.fail('Node.js ≥ 22 потрібен для тесту лічильника відкриттів')
+    result=subprocess.run([node,'--test-reporter=tap',str(ROOT/'tests/web/js/site_visits.mjs')],capture_output=True,encoding='utf-8',errors='replace',timeout=60)
+    assert result.returncode==0,result.stdout+result.stderr
+    assert '# pass 15' in result.stdout and '# fail 0' in result.stdout,result.stdout
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s25_visits_script_on_the_home_and_form_pages(tmp_path):
+    waitlist_site(tmp_path,home=True);out=tmp_path/'_site'
+    build(tmp_path,out)
+    for prefix,base in [('',''),('en/','../')]:
+        tag=f'<script src="{base}visits.js" defer data-endpoint="https://waitlist.obscurawriter.com/visit" data-step="%s"></script>\n'
+        assert tag%'home' in read(out/f'{prefix}index.html')
+        assert 'challenges.cloudflare.com' not in read(out/f'{prefix}index.html')
+        assert tag%'paid'+f'<script src="{base}waitlist.js" defer></script>\n'+TURNSTILE_SCRIPT+'\n' in read(out/f'{prefix}paid.html')
+        for other in ['install','privacy']:assert 'visits.js' not in read(out/f'{prefix}{other}.html')
+    assert 'async' not in TURNSTILE_SCRIPT
+    assert (out/'visits.js').read_bytes()==(ROOT/'docs/site/visits.js').read_bytes()
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s25_site_without_a_form_counts_nothing(tmp_path):
+    waitlist_site(tmp_path,form=None,home=True);out=tmp_path/'_site'
+    build(tmp_path,out)
+    assert not (out/'visits.js').exists()
+    for name in ['index.html','paid.html','en/index.html']:assert 'visits.js' not in read(out/name)
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s26_form_names_the_privacy_edition(tmp_path):
+    waitlist_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    for name in ['paid.html','en/paid.html']:assert read(out/name).count('<input type="hidden" name="edition" value="2027-01-02">')==1
+
+
+@pytest.mark.req('WAITLIST-001')
+@pytest.mark.parametrize('english,error',[
+    (PRIVACY['en'].replace('02.01.2027','03.01.2027'),'різні дати редакції'),
+    (PRIVACY['en'].replace('Version of 02.01.2027. ',''),r'privacy \(en\): форма потребує дати редакції'),
+])
+def test_s26_unclear_privacy_edition_stops_the_build(tmp_path,english,error):
+    waitlist_site(tmp_path,privacy={**PRIVACY,'en':english})
+    with pytest.raises(ValueError,match=error):build(tmp_path,tmp_path/'_site')
+
+
+@pytest.mark.req('WAITLIST-001')
+@pytest.mark.parametrize('lang,address',[('uk','https://obscurawriter.com/paid.html?visits=off'),('en','https://obscurawriter.com/en/paid.html?visits=off')])
+def test_s25_privacy_page_gives_the_switch(lang,address):
+    assert f']({address})' in read(ROOT/f'docs/site/{lang}/privacy.md')
