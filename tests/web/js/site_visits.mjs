@@ -87,13 +87,14 @@ test('S24: a label Turnstile would refuse becomes other', () => {
 
 test('S24: without a label the referrer tells another page of the site from everything else', () => {
   const cases = [
-    ['', ''], ['https://www.reddit.com/', ''], ['https://obscurawriter.com/en/index.html', 'site'],
-    ['https://obscurawriter.com/en/', 'site'], ['https://obscurawriter.com/paid.html', ''],
+    ['', '', 'none'], ['https://www.reddit.com/', '', 'none'],
+    ['https://obscurawriter.com/en/index.html', 'site', 'site'], ['https://obscurawriter.com/en/', 'site', 'site'],
+    ['https://obscurawriter.com/paid.html', '', 'none'],
   ];
-  for (const [referrer, source] of cases) {
+  for (const [referrer, source, action] of cases) {
     const seen = run(PAID, { referrer });
     assert.equal(seen.bodies()[0].source, source, referrer);
-    assert.equal(seen.attributes['data-action'], source === '' ? 'none' : source, referrer);
+    assert.equal(seen.attributes['data-action'], action, referrer);
   }
 });
 
@@ -156,21 +157,24 @@ test('S24: the form counts once, when half of it is visible', () => {
   const seen = run(`${PAID}?utm_source=reddit`);
   const [observer] = seen.observers;
   observer.handler(entry(0, 400));
-  observer.handler(entry(199, 400));
+  observer.handler(entry(195, 400));
   assert.equal(seen.sent.length, 1);
   observer.handler(entry(200, 400));
   assert.deepEqual(seen.bodies()[1], { step: 'form', lang: 'en', source: 'reddit' });
   assert.equal(observer.live, false);
 });
 
-test('S24: a form taller than the window counts when it fills half of the window', () => {
+// Half of the 250px window is 125px of the 600px form, ratio 0.2083: the last step before it is 0.20 (120px), and
+// the browser reports nothing between the two.
+test('S24: a form taller than the window counts at the last step before half of the window', () => {
   const seen = run(PAID);
   const [observer] = seen.observers;
-  observer.handler(entry(124, 600, 250));
+  assert.equal(observer.options.threshold.length, 101);
+  assert.deepEqual([observer.options.threshold[19], observer.options.threshold[20]], [0.19, 0.2]);
+  observer.handler(entry(114, 600, 250));
   assert.equal(seen.sent.length, 1);
-  observer.handler(entry(125, 600, 250));
-  assert.equal(seen.sent.length, 2);
-  assert.equal(observer.options.threshold.length, 21);
+  observer.handler(entry(120, 600, 250));
+  assert.deepEqual(seen.bodies()[1], { step: 'form', lang: 'en', source: '' });
 });
 
 test('S24: no IntersectionObserver means no form step; a failing fetch breaks nothing', () => {

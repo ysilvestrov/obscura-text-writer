@@ -5,7 +5,7 @@
   var KEY='obscura.site.visits';
   var BOTS=/bot|crawl|spider|slurp|facebookexternalhit|preview/i; // the same list as in site.js
   var RESULT=/^#waitlist-(ok|invalid|captcha|error)$/;
-  var STEPS=[];for(var i=0;i<=20;i++)STEPS.push(i/20);
+  var STEPS=[];for(var i=0;i<=100;i++)STEPS.push(i/100);
 
   function isOff(win){
     var choice=new URLSearchParams(win.location.search||'').get('visits');
@@ -52,11 +52,13 @@
     function start(){
       send(step);
       if(!form||!win.IntersectionObserver)return;
-      // Half of the form, or half of the window when the form is taller than it.
+      // Half of the form, or half of the window when the form is taller than it. The browser reports only at the
+      // steps, so one step short of the half is enough: a visitor who stops exactly at the half is still counted.
       var observer=new win.IntersectionObserver(function(entries){
         for(var i=0;i<entries.length;i++){
           var entry=entries[i],room=entry.rootBounds?entry.rootBounds.height:win.innerHeight;
-          if(entry.isIntersecting&&entry.intersectionRect.height>=Math.min(entry.boundingClientRect.height,room)/2){
+          var height=entry.boundingClientRect.height;
+          if(entry.isIntersecting&&entry.intersectionRect.height+height/100>=Math.min(height,room)/2){
             observer.disconnect();send('form');return;
           }
         }

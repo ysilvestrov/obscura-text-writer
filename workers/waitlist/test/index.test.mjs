@@ -490,22 +490,23 @@ test('S22: every step adds one to its UTC day, source and lang', async () => {
 });
 
 test('S22: source is an allowed label, site, other or none; an unknown lang is uk', async () => {
-  const cases = [[' Reddit ', 'reddit'], [' Site ', 'site'], ['twitter', 'other'], ['none', 'other'], ['', 'none'], [undefined, 'none']];
-  for (const [source, expected] of cases) {
+  const cases = [
+    [{ source: ' Reddit ' }, 'reddit'], [{ source: ' Site ' }, 'site'], [{ source: 'twitter' }, 'other'],
+    [{ source: 'none' }, 'other'], [{ source: '' }, 'none'], [{}, 'none'],
+  ];
+  for (const [label, expected] of cases) {
     const db = fakeDb();
-    const fields = { step: 'home', lang: 'de', ...(source === undefined ? {} : { source }) };
-    await handle(form(fields, { path: '/visit' }), env(db), deps());
-    assert.deepEqual([...db.visits], [[`2026-11-16|home|${expected}|uk`, 1]], String(source));
+    await handle(form({ step: 'home', lang: 'de', ...label }, { path: '/visit' }), env(db), deps());
+    assert.deepEqual([...db.visits], [[`2026-11-16|home|${expected}|uk`, 1]], JSON.stringify(label));
   }
 });
 
 test('S22: an unknown step is refused and written nowhere', async () => {
-  for (const step of ['', 'submit', 'PAID', undefined]) {
+  for (const fields of [{ step: '', lang: 'en' }, { step: 'submit', lang: 'en' }, { step: 'PAID', lang: 'en' }, { lang: 'en' }]) {
     const db = fakeDb();
     const logs = [];
-    const fields = { lang: 'en', ...(step === undefined ? {} : { step }) };
     const res = await handle(form(fields, { path: '/visit' }), env(db), deps({ logs }));
-    assert.equal(res.status, 400, String(step));
+    assert.equal(res.status, 400, JSON.stringify(fields));
     assert.equal(await res.text(), REFUSAL);
     assert.deepEqual(logs, [{ refused: 400 }]);
     assert.equal(db.visits.size, 0);
@@ -568,10 +569,13 @@ test('S23: a failed count keeps the answer and logs the error class', async () =
 });
 
 test('S26: the edition the form names is stored; a missing or unknown one is the oldest', async () => {
-  const cases = [['2027-01-02', '2027-01-02'], ['2026-11-15', '2026-11-15'], [undefined, '2026-11-15'], ['', '2026-11-15'], ['2030-01-01', '2026-11-15']];
-  for (const [edition, expected] of cases) {
+  const cases = [
+    [{ edition: '2027-01-02' }, '2027-01-02'], [{ edition: '2026-11-15' }, '2026-11-15'], [{}, '2026-11-15'],
+    [{ edition: '' }, '2026-11-15'], [{ edition: '2030-01-01' }, '2026-11-15'],
+  ];
+  for (const [named, expected] of cases) {
     const db = fakeDb();
-    await handle(form({ ...GOOD, ...(edition === undefined ? {} : { edition }) }), env(db), deps());
-    assert.equal(db.rows.get('ann@example.com').privacy_edition, expected, String(edition));
+    await handle(form({ ...GOOD, ...named }), env(db), deps());
+    assert.equal(db.rows.get('ann@example.com').privacy_edition, expected, JSON.stringify(named));
   }
 });
