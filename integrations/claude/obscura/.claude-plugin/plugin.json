@@ -1,5 +1,5 @@
 {
   "name": "obscura",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Skills for writing stories with Claude in Obscura through its MCP server: planning, scenes in chat or Obscura mode, publication."
 }
