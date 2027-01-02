@@ -267,6 +267,19 @@ Worker уже рахує справжні записи, тому перевір�
 
 Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
 
+<a id="waitlist-visits"></a>
+## Лічильник відкриттів сайту наживо
+
+Після розгортання за [docs/waitlist.md](../waitlist.md#лічильник-відкриттів) і публікації сайту, у браузері без вимикача:
+1. Записати поточні значення: `SELECT * FROM visit_counts WHERE day = date('now') AND source = 'discord';`, `SELECT * FROM submit_counts WHERE source = 'discord';`, `SELECT * FROM signup_counts WHERE source = 'discord';` (немає рядка — 0).
+2. Відкрити `https://obscurawriter.com/en/paid.html?utm_source=discord`, не гортаючи: `paid` для `en` +1. Догортати до форми: `form` +1, повторне гортання нічого не додає. Віджет Turnstile пройшов.
+3. Записати тестову адресу `test.visits@example.com` → «Done»: `submit_counts` `ok` +1, `paid` не змінився, у рядку адреси `privacy_edition` — дата поточної «Приватності».
+4. Відкрити `https://obscurawriter.com/en/paid.html?utm_source=discord&visits=off`, догортати, надіслати ту саму адресу ще раз → «Done», а `visit_counts` і `submit_counts` не змінилися.
+5. За кілька хвилин у панелі Turnstile «Top actions» є `discord` і `off`.
+6. Прибрати: `DELETE FROM waitlist WHERE email = 'test.visits@example.com';` і відняти додане в кроках 2–3 з трьох таблиць лічильників. Якщо це не власний браузер, відкрити `?visits=on`.
+
+Якщо «Top actions» міток не показує, мітку в Turnstile й речення про неї в «Приватності» прибрати окремою зміною. Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
+
 <a id="core-review"></a>
 ## Панель підтвердження ядра
 

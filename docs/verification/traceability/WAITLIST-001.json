@@ -4,7 +4,7 @@
     {
       "id": "WAITLIST-001-S01",
       "requirement": "WAITLIST-001",
-      "scope": "Нова адреса: запис, 303 мовою сторінки, IP лише в Turnstile; редакція «Приватності» збігається з PRIVACY_EDITION.",
+      "scope": "Нова адреса: запис, 303 мовою сторінки, IP лише в Turnstile; редакція «Приватності» збігається з останньою датою PRIVACY_EDITIONS.",
       "tests": [
         "tests/test_waitlist_worker.py::test_s01_new_address_is_recorded",
         "tests/test_waitlist_worker.py::test_privacy_edition_matches_site"
@@ -21,7 +21,7 @@
     {
       "id": "WAITLIST-001-S03",
       "requirement": "WAITLIST-001",
-      "scope": "Хибна адреса чи немає згоди: invalid без Turnstile і D1.",
+      "scope": "Хибна адреса чи немає згоди: invalid без Turnstile і без запису адреси.",
       "tests": [
         "tests/test_waitlist_worker.py::test_s03_invalid_form_skips_turnstile"
       ]
@@ -182,6 +182,62 @@
       "manual": {
         "procedure": "docs/verification/manual.md#waitlist-single-price",
         "reason": "Потрібні опублікований сайт, розгорнутий Worker, справжня D1 і Turnstile."
+      }
+    },
+    {
+      "id": "WAITLIST-001-S22",
+      "requirement": "WAITLIST-001",
+      "scope": "POST /visit: кроки, канал, мова, день UTC, відмови, збій D1; SQL і міграція на SQLite.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s22_site_opens_are_counted",
+        "tests/test_waitlist_worker.py::test_s22_s23_tables_and_counters_on_sqlite"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S23",
+      "requirement": "WAITLIST-001",
+      "scope": "Лічильник надсилань за станом без дати, visits=off, збій лічильника.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s23_sent_forms_are_counted",
+        "tests/test_waitlist_worker.py::test_s22_s23_tables_and_counters_on_sqlite"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S24",
+      "requirement": "WAITLIST-001",
+      "scope": "visits.js: мітка, вимикач, data-action, умови рахунку, видимість форми.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s24_visits_script"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S25",
+      "requirement": "WAITLIST-001",
+      "scope": "visits.js лише на головній і сторінці з формою, порядок скриптів, вимикач у «Приватності».",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s25_visits_script_on_the_home_and_form_pages",
+        "tests/test_site_waitlist.py::test_s25_site_without_a_form_counts_nothing",
+        "tests/test_site_waitlist.py::test_s25_privacy_page_gives_the_switch"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S26",
+      "requirement": "WAITLIST-001",
+      "scope": "Редакція «Приватності»: поле форми, список Worker, зупинка збірки.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s26_edition_comes_from_the_form",
+        "tests/test_site_waitlist.py::test_s26_form_names_the_privacy_edition",
+        "tests/test_site_waitlist.py::test_s26_unclear_privacy_edition_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S27",
+      "requirement": "WAITLIST-001",
+      "scope": "Лічильник відкриттів на живому сайті й у панелі Turnstile. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-visits",
+        "reason": "Потрібні опублікований сайт, розгорнутий Worker, справжня D1 і панель Turnstile."
       }
     }
   ]

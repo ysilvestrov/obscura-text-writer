@@ -15,6 +15,13 @@ const INSERT =
 // #408: sign-ups per link label, price variant and page language; no address and no date.
 const COUNT =
   'INSERT INTO signup_counts (source, variant, lang, n) VALUES (?, ?, ?, 1) ON CONFLICT (source, variant, lang) DO UPDATE SET n = n + 1';
+// Site opens per UTC day, step, link label and page language (WAITLIST-001-S22); no address, no visitor data.
+const VISIT =
+  'INSERT INTO visit_counts (day, step, source, lang, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT (day, step, source, lang) DO UPDATE SET n = n + 1';
+const STEPS = ['home', 'paid', 'form'];
+// Sent forms per result, without a date (WAITLIST-001-S23): a dated count could be matched with the time of an entry.
+const SUBMIT =
+  'INSERT INTO submit_counts (state, source, lang, n) VALUES (?, ?, ?, 1) ON CONFLICT (state, source, lang) DO UPDATE SET n = n + 1';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 function defaultLog(entry) {
@@ -47,6 +54,18 @@ export function normalizeSource(raw, env) {
   return allowedSources(env).includes(source) ? source : 'other';
 }
 
+// An open also knows "site": an unlabelled visitor who came from another page of this site.
+export function normalizeVisitSource(raw, env) {
+  return String(raw ?? '').trim().toLowerCase() === 'site' ? 'site' : normalizeSource(raw, env);
+}
+
+// The Privacy edition the page showed (the form's `edition` field). Only pages of the oldest listed edition have
+// no such field, so a missing or unknown value is stored as that edition (WAITLIST-001-S26).
+export function normalizeEdition(raw, env) {
+  const editions = String(env.PRIVACY_EDITIONS ?? '').split(',').map((edition) => edition.trim()).filter(Boolean);
+  return editions.includes(raw) ? raw : editions[0];
+}
+
 function stamp(date) {
   return date.toISOString().slice(0, 19) + 'Z';
 }
@@ -74,12 +93,27 @@ export async function verifyTurnstile(token, ip, env) {
   return answer.json();
 }
 
+// WAITLIST-001-S22: one open of a page. A failed write is logged and never reaches the visitor.
+async function visit(fields, env, now, log) {
+  const step = fields.get('step');
+  if (!STEPS.includes(step)) return refuse(400, log);
+  const lang = fields.get('lang') === 'en' ? 'en' : 'uk';
+  const day = now().toISOString().slice(0, 10);
+  try {
+    await env.DB.prepare(VISIT).bind(day, step, normalizeVisitSource(fields.get('source'), env), lang).run();
+  } catch (error) {
+    log({ visit: 'error', error: error?.name ?? 'Error' });
+  }
+  return new Response(null, { status: 204 });
+}
+
 export async function handle(request, env, deps = {}) {
   const verify = deps.verify ?? ((token, ip) => verifyTurnstile(token, ip, env));
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? defaultLog;
 
-  if (request.method !== 'POST' || new URL(request.url).pathname !== '/') return refuse(405, log);
+  const path = new URL(request.url).pathname;
+  if (request.method !== 'POST' || !['/', '/visit'].includes(path)) return refuse(405, log);
   const origin = request.headers.get('Origin');
   if (!origin || !allowedOrigins(env).includes(origin)) return refuse(403, log);
   if (!(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith(FORM_TYPE)) return refuse(415, log);
@@ -88,11 +122,21 @@ export async function handle(request, env, deps = {}) {
   if (new TextEncoder().encode(raw).length > MAX_BODY) return refuse(413, log);
 
   const fields = new URLSearchParams(raw);
+  if (path === '/visit') return visit(fields, env, now, log);
   const lang = fields.get('lang') === 'en' ? 'en' : 'uk';
   const source = normalizeSource(fields.get('source'), env);
   const variant = normalizeVariant(fields.get('variant'));
-  const result = (state, error, count) => {
-    log(error ? { state, error } : count ? { state, count } : { state });
+  const result = async (state, details = {}) => {
+    const entry = { state, ...details };
+    if (fields.get('visits') !== 'off') {
+      // As with the sign-up counter, a failed count changes only the log.
+      try {
+        await env.DB.prepare(SUBMIT).bind(state, source, lang).run();
+      } catch (error) {
+        entry.submit = error?.name ?? 'Error';
+      }
+    }
+    log(entry);
     return back(origin, lang, state, source);
   };
   const email = normalizeEmail(fields.get('email'));
@@ -104,22 +148,22 @@ export async function handle(request, env, deps = {}) {
   try {
     check = await verify(token, request.headers.get('CF-Connecting-IP'));
   } catch (error) {
-    return result('error', error?.name ?? 'Error');
+    return result('error', { error: error?.name ?? 'Error' });
   }
   if (check?.success !== true || check.hostname !== new URL(origin).hostname) return result('captcha');
 
   let outcome;
   try {
-    outcome = await env.DB.prepare(INSERT).bind(email, lang, env.PRIVACY_EDITION, stamp(now()), variant).run();
+    outcome = await env.DB.prepare(INSERT).bind(email, lang, normalizeEdition(fields.get('edition'), env), stamp(now()), variant).run();
   } catch (error) {
-    return result('error', error?.name ?? 'Error');
+    return result('error', { error: error?.name ?? 'Error' });
   }
   if (outcome?.meta?.changes === 1) {
     // The address is already stored: a failed counter must not turn the sign-up into an error.
     try {
       await env.DB.prepare(COUNT).bind(source, variant ?? 'none', lang).run();
     } catch (error) {
-      return result('ok', null, error?.name ?? 'Error');
+      return result('ok', { count: error?.name ?? 'Error' });
     }
   }
   return result('ok');

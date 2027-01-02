@@ -1,6 +1,6 @@
 # Privacy
 
-Version of 06.12.2026. This page describes what data the author of the Obscura Text Writer project sees when you use the application or this site, join the paid version waitlist, or write to us. Send privacy questions and requests to [privacy@obscurawriter.com](mailto:privacy@obscurawriter.com).
+Version of 02.01.2027. This page describes what data the author of the Obscura Text Writer project sees when you use the application or this site, join the paid version waitlist, or write to us. Send privacy questions and requests to [privacy@obscurawriter.com](mailto:privacy@obscurawriter.com).
 
 ## The application
 
@@ -12,9 +12,10 @@ Version of 06.12.2026. This page describes what data the author of the Obscura T
 
 ## This site
 
-- The site has no accounts, cookies, analytics or advertising pixels. A language you picked with the switcher is remembered only in your browser (`localStorage`).
-- The only form is the waitlist on the [Paid version](paid.md) page. Cloudflare Turnstile runs there: it checks that a person is filling in the form and for that processes technical browser data under Cloudflare's privacy policy. What happens to your address is described below, in the [Waitlist](#waitlist) section.
-- The same page shows one planned price, the same for every visitor. When you send the form, the site's own script adds the label of the link you came by (see below). It keeps nothing in your browser and contacts nothing.
+- The site has no accounts, cookies, advertising pixels or third-party analytics. Only two things are remembered in your browser (`localStorage`): a language you picked with the switcher, and that you turned the counter off, if you did.
+- The site counts how many times a day the home page and the Paid version page were opened, and how many times visitors scrolled to the form there. The page language is added to the number, together with the label of the link you came by (for example, `utm_source=reddit`) or a mark that you came from another page of this site. We keep only totals, in a Cloudflare D1 database in the EU jurisdiction: no IP address, browser data or visitor identifier. Like any request, this one passes through Cloudflare's servers, which see the IP address. To leave your browser out of the count, open [this address](https://obscurawriter.com/en/paid.html?visits=off); `?visits=on` turns the counter back on.
+- The only form is the waitlist on the [Paid version](paid.md) page. Cloudflare Turnstile runs there: it checks that a person is filling in the form and for that processes technical browser data under Cloudflare's privacy policy. Turnstile also receives the label of the link, so that its statistics show us which channels the page is opened from. What happens to your address is described below, in the [Waitlist](#waitlist) section.
+- The same page shows one planned price, the same for every visitor. When you send the form, the site's own script adds the label of the link you came by (see below).
 - The site is hosted on GitHub Pages. GitHub may log technical request data, including the IP address, for security and to run the service, under its privacy policy. Domain names are served by Cloudflare (DNS).
 - Links to GitHub, model providers and other sites lead to services with their own privacy rules.
 
@@ -27,7 +28,7 @@ Version of 06.12.2026. This page describes what data the author of the Obscura T
 ## Waitlist
 
 - When you sign up on the [Paid version](paid.md) page, we keep your email address, the page language, the date of signing up, and the date of the version of this page you agreed to. For entries made before the version of 06.12.2026, which of the two planned prices the page showed then is kept as well. The IP address goes only to Cloudflare Turnstile for the check and is not kept.
-- If you came by a link with a label (for example, `utm_source=reddit` from a post or `utm_source=store_app` from the Obscura application), that label is added, together with the page language, only to an overall count of sign-ups, without the address or the date of signing up. The label is not kept with your address. The IP address, browser data and advertising identifiers are not kept with the entry.
+- If you came by a link with a label (for example, `utm_source=reddit` from a post or `utm_source=store_app` from the Obscura application), that label is added, together with the page language, only to overall counts: how many times the form was sent, with what result, and how many sign-ups there were. They hold neither the address nor the date. The label is not kept with your address. The IP address, browser data and advertising identifiers are not kept with the entry. While the numbers are small, the project author could in theory guess the channel of an entry by comparing its day with the number of opens that day. We do not do this.
 - The purpose is one email about the paid version's release. The count by label is needed to understand which channels sign-ups come from. The basis is your consent, given with the checkbox in the form.
 - Entries are stored in a Cloudflare D1 database in the EU jurisdiction. Cloudflare processes them on behalf of the project author.
 - The address is kept until the release email, but no longer than 24 months from signing up: older entries are deleted automatically every day. After the email the list is deleted entirely.

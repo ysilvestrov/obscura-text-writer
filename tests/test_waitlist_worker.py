@@ -82,7 +82,7 @@ def test_s09_old_rows_are_purged_daily(node_results):
 def test_privacy_edition_matches_site():
     privacy = (ROOT / 'docs' / 'site' / 'uk' / 'privacy.md').read_text(encoding='utf-8')
     day, month, year = re.search(r'Редакція від (\d{2})\.(\d{2})\.(\d{4})', privacy).groups()
-    assert wrangler()['vars']['PRIVACY_EDITION'] == f'{year}-{month}-{day}'
+    assert wrangler()['vars']['PRIVACY_EDITIONS'] == f'2026-12-06,{year}-{month}-{day}'
     english = (ROOT / 'docs' / 'site' / 'en' / 'privacy.md').read_text(encoding='utf-8')
     assert re.search(r'Version of (\d{2})\.(\d{2})\.(\d{4})', english).groups() == (day, month, year)
 
@@ -159,3 +159,40 @@ def test_s12_counter_sql_runs_on_sqlite():
         if added == 1:  # the Worker counts only when the row was new (meta.changes === 1)
             db.execute(count, ('reddit', 'low', 'en'))
     assert db.execute('SELECT source, variant, lang, n FROM signup_counts').fetchall() == [('reddit', 'low', 'en', 2)]
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s22_site_opens_are_counted(node_results):
+    assert_scenario(node_results, 'S22')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s23_sent_forms_are_counted(node_results):
+    assert_scenario(node_results, 'S23')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s26_edition_comes_from_the_form(node_results):
+    assert_scenario(node_results, 'S26')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s22_s23_tables_and_counters_on_sqlite():
+    migrated = sqlite3.connect(':memory:')
+    migration = (WORKER / 'migrations' / '2027-01-visit-counts.sql').read_text(encoding='utf-8')
+    migrated.executescript(migration)
+    visit, submit = worker_sql('VISIT'), worker_sql('SUBMIT')
+    for day in ('2027-01-05', '2027-01-05', '2027-01-06'):
+        migrated.execute(visit, (day, 'paid', 'reddit_lounge', 'en'))
+    for _ in range(2):
+        migrated.execute(submit, ('captcha', 'reddit_lounge', 'en'))
+    migrated.executescript(migration)  # a second run keeps the numbers
+    assert migrated.execute('SELECT * FROM visit_counts ORDER BY day').fetchall() == [
+        ('2027-01-05', 'paid', 'reddit_lounge', 'en', 2), ('2027-01-06', 'paid', 'reddit_lounge', 'en', 1)]
+    assert migrated.execute('SELECT * FROM submit_counts').fetchall() == [('captcha', 'reddit_lounge', 'en', 2)]
+    with pytest.raises(sqlite3.IntegrityError):
+        migrated.execute(visit, ('2027-01-05', 'submit', 'none', 'en'))
+    fresh = sqlite3.connect(':memory:')
+    fresh.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
+    for table in ('visit_counts', 'submit_counts'):
+        assert columns(fresh, table) == columns(migrated, table)
